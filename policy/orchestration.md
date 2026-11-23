@@ -21,3 +21,11 @@
 ## Visuals
 
 - Leave out secondary labels and descriptions the reader does not need. Let the layout explain the content.
+
+## Browser checks
+
+- When the host app has its own browser or preview (for example T3 Code), use it to open and check pages, including to check your own changes. This rule is the user's standing request for browser work.
+- Do not start or drive a separate browser (Chrome through MCP or DevTools, Playwright) when the host's browser can do the check.
+- Use a separate browser only when the host's browser cannot do the check (for example a performance trace or a Lighthouse audit), or when the user asks. Say why in one line.
+- Automated browser tests in a project's test suite are not affected.
+- Subagents that cannot reach the host's browser do not do interactive browser checks. The main agent does them.
