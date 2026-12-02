@@ -40,7 +40,7 @@ Focus ranges (the overlay's `focus` on a risky or novel file, scripts/attention.
 numbers are the overlay's as written. A file that carries them and whose change differs from the previous build's is flagged
 with a warning ("focus ranges may be stale"); update the ranges in the overlay.
 
-The spot-check's size (assemble.py --spot-check N) is replayed from the manifest; the sample itself is seeded from the new tips,
+The mode (assemble.py --mode self|review; a manifest without it is self) and the spot-check's size (assemble.py --spot-check N) are replayed from the manifest; the sample itself is seeded from the new tips,
 so it changes with them. Reader verdicts live in the browser under the same storage key, keyed by risk and decision id and by
 PR and path, so they survive a refresh; the narrative's ids are what keeps them attached.
 
@@ -150,7 +150,8 @@ def assemble_args(here: Path, section: dict, previous: Path | None) -> list[str]
               "lang": text(section, "lang", "en"), "target": text(section, "target", "artifact"),
               "storage-key": text(section, "storageKey"), "out": manifest.resolve(here, section["out"]),
               "strings": manifest.resolve(here, section.get("strings")), "template": manifest.resolve(here, section.get("template")),
-              "previous": previous, "spot-check": spot_check(section), "screens": screens_file(here, section)}
+              "previous": previous, "spot-check": spot_check(section), "screens": screens_file(here, section),
+              "mode": mode(section)}
     return [f"--{name}={value}" for name, value in values.items() if value is not None]
 
 
@@ -182,6 +183,14 @@ def screens_warnings(here: Path, asm: dict, graph: dict | None) -> list[str]:
             by_pr.setdefault(str(item.get("pr")), []).append(f"{item.get('id')} ({str(item.get('tip'))[:7]})")
     return [f"PR {key}: tip is now {tips[key][:7]}, so the screenshots {', '.join(ids)} predate the code; retake them and update their tip "
             "in screens.json (the page marks them \"code changed since\")" for key, ids in by_pr.items()]
+
+
+def mode(section: dict) -> str:
+    """The mode the manifest recorded for assemble.py (a manifest from before modes: self)."""
+    value = section.get("mode", "self")
+    if value not in manifest.MODES:
+        raise SystemExit(f"{manifest.NAME}: mode must be one of {', '.join(manifest.MODES)}, not {value!r}")
+    return value
 
 
 def spot_check(section: dict) -> int | None:

@@ -19,9 +19,10 @@ A diff reads in GitHub's alphabetical file order and says nothing about where th
 is. This skill produces one page that gets the reader to the important parts first: a
 brief (what changes, which contracts move, the ranked risks, what was never tested, the
 decisions), then, as the change grows, a reading budget and a graph of where to start,
-what depends on what, and what to skip, each file's diff one click away. It is a
-comprehension aid for the reviewer, not a summary for its author: lead with the brief,
-keep prose short (no bullets that restate the graph or the diff), and never state
+what depends on what, and what to skip, each file's diff one click away. It has two
+modes: `self` (your own change, before review: decisions are yours to pick) and `review` (a
+colleague's change: decisions are the author's choices to agree with). Lead with the
+brief, keep prose short (no bullets that restate the graph or the diff), and never state
 anything you did not verify.
 
 ## What the page contains
@@ -30,63 +31,60 @@ Keep this order. The viewer (`assets/viewer.html`) renders section 4, `assemble.
 generates sections 2 and 3; you author the rest as `narrative.html` (building blocks
 and rules: `references/narrative.md`).
 
-1. **Header and brief** (authored): your title, then one section of one-liners across
-   the whole change, never per PR: what changes for users (at most 3 bullets); one table
-   of contract changes by kind (migration, route, API types, config/env, auth, events),
-   each with PR chip and code link; the risks ranked across all PRs (irreversible, all
-   users, security, data loss first), at most 7, each with severity, PR chip, and a link
-   that opens the lines; what was never tested; one line per decision, linking to its
-   card in Before merging. Code links here, in the budget, and on decision cards open a
-   review overlay (that list as a queue, the diff banded; `j`/`k`, `x` reads, Esc closes).
-   **Verdicts** end the review: a risk (`id="risk-N"`) takes OK, Needs fix, or Question
-   (also in the overlay: `o`, `n`, `?`), a decision card (`dec-N`, its options marked
-   `data-option`) takes one option or Question, kept in localStorage by id. One generated
-   progress line tops the brief ("Risks 5/7 · Decisions 3/5", then "Ready to merge" or
-   "Not ready:" with counts that jump to the item), beside "Copy fix brief" (what needs a
-   fix, the chosen options, the notes, as Markdown).
-2. **Reading budget** (generated, large changes): "Read N of M changed lines (x%)", a bar
-   of the four attention classes (must read, read, skim, skip), then the files to read
-   by PR, risky first with why, each opening at its focus lines, then a **Spot-check**
-   of 3 skim files picked from the PR tips (`--spot-check N`, 0 off; overlay `spotCheck`
-   decides): Routine or Not routine each; one Not routine warns and blocks "Ready".
-3. **Merge order** (generated from `graphs.json`): one line per PR with key, name, title, tip SHA, file
-   count, +/−, its `summary` (overlay `summaries`), and a link to its section; a PR split into parts is one
-   line with its parts under it.
-4. **Interactive reading graph** (the core). Per-PR tabs. Nodes are changed files;
-   translations, catalogs, deploy config, docs, and lockfiles collapse into one node
-   each. Edges are real dependencies: resolved imports (through barrels to the file that
-   defines the name; type-only ones dotted), PHP `use`, DI and routing bindings, test →
-   subject, code → config it reads, HTTP calls across services, and links to files of
-   earlier PRs. Each changed file has an **attention** class (mechanical, pattern,
-   novel, risky; `build_graph.py` guesses it, the overlay decides), shown as a chip and
-   dimming mechanical rows; View › "Only what to read" keeps risky and novel files with
-   their step numbers. The page opens on the map; a **Steps** toggle (closed by default,
-   kept) opens the step list beside the detail panel and diff: one row per file in
-   reading order (read checkbox, step number, layer colour, chips), tests under their
-   subject, a lane of arcs for the selected file's links; files of earlier PRs head the
-   list, shared dependencies (`hub`) come next, "Group by folder" or "by area" splits the
-   rest. The order runs "from the entry point" or "from dependencies" (each PR opens in
-   the one `build_graph.py` recommends, `readFrom`). Selecting a file shows its path,
-   role, +/−, note, focus ranges, neighbourhood, and diff (side by side or unified); the
-   map opens above 40 core files on an overview of areas.
-   **Review notes** go on a line range, a file, or a PR (issue, question, suggestion, OK);
-   "Copy notes" copies them as Markdown with `path:start-end` references. **After a
-   refresh** (step 7) a note follows moved code, goes "stale" or "file gone", and a banner
-   clears the read marks of changed files. **Parts** (step 1) show as grouped tabs.
-   **Tours** (step 3) walk one flow; a file combined by hand in a merge carries a ↯ mark.
-   **View** holds the list and map options and **Theme** (Auto, Light, Dark); ⤢, `f`, or
-   `#ws` opens a full-window **workspace** (1100 px and wider). Read marks, verdicts,
-   and the chosen view persist in localStorage.
+1. **Header and brief** (authored): your title, then one section of one-liners across the whole
+   change, never per PR: what changes for users (at most 3 bullets); one table of contract changes
+   by kind (migration, route, API types, config/env, auth, events), each with PR chip and code link;
+   the risks ranked across all PRs (irreversible, all users, security, data loss first), at most 7,
+   each with severity, PR chip, and a link that opens the lines; what was never tested; one line per
+   decision, linking to its card in Before merging. Code links here, in the budget, and on decision
+   cards open a review overlay (that list as a queue, the diff banded; `j`/`k`, `x` reads, Esc
+   closes). **Verdicts** end the review: a risk (`id="risk-N"`) takes OK, Needs fix, or Question
+   (also in the overlay: `o`, `n`, `?`); a decision card (`dec-N`) takes one of its `data-option`s
+   or Question in `self`, Agree, Disagree, or Question in `review` (the author's option is
+   `data-chosen`); kept in localStorage by id. One generated progress line tops the brief ("Risks
+   5/7 · Decisions 3/5", then "Ready for review" or "Not ready:" in `self`; "Approve", "Comment:",
+   or "Request changes:" in `review`; counts jump to the item), beside "Copy fix brief" (what needs
+   a fix, the chosen options, the notes, as Markdown), in `review` "Copy review".
+2. **Reading budget** (generated, large changes): "Read N of M changed lines (x%)", a bar of the
+   four attention classes (must read, read, skim, skip), then the files to read by PR, risky first
+   with why, each opening at its focus lines, then a **Spot-check** of 3 skim files picked from the
+   PR tips (`--spot-check N`, 0 off; overlay `spotCheck` decides): Routine or Not routine each; one
+   Not routine warns and blocks the gate.
+3. **Merge order** (generated from `graphs.json`): one line per PR with key, name, title, tip SHA,
+   file count, +/−, its `summary` (overlay `summaries`), and a link to its section; a PR split into
+   parts is one line with its parts under it.
+4. **Interactive reading graph** (the core). Per-PR tabs. Nodes are changed files; translations,
+   catalogs, deploy config, docs, and lockfiles collapse into one node each. Edges are real
+   dependencies: resolved imports (through barrels to the file that defines the name; type-only ones
+   dotted), PHP `use`, DI and routing bindings, test → subject, code → config it reads, HTTP calls
+   across services, and links to files of earlier PRs. Each changed file has an **attention** class
+   (mechanical, pattern, novel, risky; `build_graph.py` guesses it, the overlay decides), shown as a
+   chip and dimming mechanical rows; View › "Only what to read" keeps risky and novel files with
+   their step numbers. The page opens on the map; a **Steps** toggle (closed by default, kept) opens
+   the step list beside the detail panel and diff: one row per file in reading order (read checkbox,
+   step number, layer colour, chips), tests under their subject, a lane of arcs for the selected
+   file's links; files of earlier PRs head the list, shared dependencies (`hub`) come next, "Group
+   by folder" or "by area" splits the rest. The order runs "from the entry point" or "from
+   dependencies" (each PR opens in the one `build_graph.py` recommends, `readFrom`). Selecting a
+   file shows its path, role, +/−, note, focus ranges, neighbourhood, and diff (side by side or
+   unified); the map opens above 40 core files on an overview of areas. **Review notes** go on a
+   line range, a file, or a PR (issue, question, suggestion, OK); "Copy notes" copies them as
+   Markdown with `path:start-end` references. **After a refresh** (step 7) a note follows moved
+   code, goes "stale" or "file gone", and a banner clears the read marks of changed files. **Parts**
+   (step 1) show as grouped tabs. **Tours** (step 3) walk one flow; a file combined by hand in a
+   merge carries a ↯ mark. **View** holds the list and map options and **Theme** (Auto, Light,
+   Dark); ⤢, `f`, or `#ws` opens a full-window **workspace** (1100 px and wider). Read marks,
+   verdicts, and the chosen view persist in localStorage.
 5. **Architecture**: a mermaid flowchart, only when the PRs change how layers connect.
 6. **Request flow**: a mermaid sequence diagram when relevant, failure paths inside it
    (`alt`/`else`). One line of text at most around either diagram.
-7. **Changes per PR**: nested bullets, one per change in behaviour or structure
-   (never per file), with the button that opens the PR's graph. Behaviour changes
-   start with "Behaviour change:"; business rules are bullets with concrete values.
-   Review pointers that are not risks of the brief follow in a collapsed "Look closely
-   (n)", at most three per PR.
-8. **Before merging**: "Decisions for you" (only what the owner alone decides: question,
-   "Recommended:" with evidence or "No recommendation:", alternatives, code links), the
+7. **Changes per PR**: nested bullets, one per change in behaviour or structure (never per file),
+   with the button that opens the PR's graph. Behaviour changes start with "Behaviour change:";
+   business rules are bullets with concrete values. Review pointers that are not risks of the brief
+   follow in a collapsed "Look closely (n)", at most three per PR.
+8. **Before merging**: `self`: "Decisions for you" (only what the owner alone decides: question,
+   "Recommended:" with evidence or "No recommendation:", alternatives, code links); `review`:
+   "Author's choices" (question, the option the author chose, alternatives, your view); the
    **verification table** (per PR: tested SHA, ran / not run / n/a), and "After merging".
 
 **Size** (`size` in `graphs.json`, from `build_graph.py`, the overlay may override):
@@ -118,6 +116,9 @@ For each PR record: key (short, e.g. `M`, `S`, `A`, `B`), display name
   <tip>)..<tip>`, and write that SHA down. Note merge commits: `git log --merges`.
 - Fetch first. If a branch moves later, regenerate (step 7); never patch data by hand.
 - List the PRs in merge order; edges may only point to the same or an earlier PR.
+- Pick the mode: with a PR number, compare `gh pr view <n> --json author -q .author.login` with
+  `gh api user -q .login`: equal is `self`, different is `review`; a branch with no PR is `self`. Ask
+  only when unclear (co-authored, `gh` unavailable); the user can name the mode. Pass it as `--mode`.
 
 **A very large PR** (over 100 files or 60 nodes; build_graph.py prints a hint) reads
 better as a virtual stack of parts cut from its commits:
@@ -177,7 +178,7 @@ bullets per PR, and "Before merging" (a small change: header, brief, and "Before
 merging" only). For the brief, merge the maps across all PRs: contracts into one table,
 risks re-ranked by the rubric (at most 7, each `<li id="risk-N">`; the rest stay under
 "Look closely"), the harmful gaps, one line per decision (its card marks each option
-`data-option`). Do not write the budget, progress line, merge order, tips, file counts,
+`data-option`, or in `review` the author's `data-chosen`). Do not write the budget, progress line, merge order, tips, file counts,
 or +/−: assemble.py generates them. Check each claim against the code at the tip
 (config semantics, defaults, status codes, flag behavior, deploy order); if you cannot
 verify it, say so or leave it out. Use `file:line` references, not code dumps.
@@ -186,7 +187,7 @@ verify it, say so or leave it out. Use `file:line` references, not code dumps.
 
 ```bash
 python3 $SKILL/scripts/assemble.py --graph $SCRATCH/graphs.json --diffs $SCRATCH/diffs.json \
-  --narrative $SCRATCH/narrative.html --title "<page title>" --lang pl \
+  --narrative $SCRATCH/narrative.html --title "<page title>" --lang pl [--mode review] \
   [--strings $SCRATCH/strings.json] [--spot-check N] [--screens $SCRATCH/screens.json] --target artifact --out $SCRATCH/review.html
 python3 $SKILL/scripts/validate.py $SCRATCH/review.html
 ```

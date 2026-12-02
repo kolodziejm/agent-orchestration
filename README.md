@@ -341,7 +341,11 @@ Nothing in this repository rewrites those files for you.
   as Markdown for an agent (the report's `path:line` references open their lines and
   each decision becomes a note in one click), the files resolved by hand in merges
   marked, a full-window workspace, a generated merge order, diagrams when they matter,
-  the changes per PR as short bullets, and what to check before merging;
+  the changes per PR as short bullets, and what to check before merging. It has two
+  modes (`--mode self|review`, default `self`): for your own change the decisions are
+  yours to pick and the page ends in "Ready for review" with "Copy fix brief"; for a
+  colleague's change they are the author's choices to agree or disagree with, and it
+  ends in Approve, Comment, or Request changes with "Copy review";
   `chunks.py` splits a pull request too large for one map into parts cut from its
   commits, shown as tabs grouped under it with each shared file's whole-PR diff a
   toggle away; `refresh.py` rebuilds it after the branches move, flagging changed

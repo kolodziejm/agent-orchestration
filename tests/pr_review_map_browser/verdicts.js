@@ -3,9 +3,12 @@
 // row, and in the overlay's header, where the keys o, n, ? set it); each decision card takes one option or Question, and the
 // chosen option shows on the card and on the brief's decision line; clicking the active button again clears it. Verdicts
 // persist across a reload. One progress line at the top of the brief counts risks, decisions, must-read files, and spot-check
-// files, says "Ready to merge" only when every risk is OK, every decision has an option, and every spot-check file is
+// files, says "Ready for review" only when every risk is OK, every decision has an option, and every spot-check file is
 // Routine, else "Not ready:" with counts that jump to the first such item. "Copy fix brief" copies the risks to fix or ask
 // about, the chosen options, the open decision questions, the skim files that were not routine, and then the shown notes.
+// In review mode (assemble.py --mode review; a page without a mode is self) a decision is the author's choice, marked data-chosen: Agree,
+// Disagree, or Question; the gate reads Request changes (a risk Needs fix, a Disagree, or a Not routine file), else Comment (a question),
+// else Approve; the button is Copy review (Request changes, Questions, Disagreements, then the notes).
 // A large change has a spot-check list after Read (its files open in the overlay under their own divider, with Routine and
 // Not routine, keys o and n) and a warning when any file was not routine. In light and dark.
 const { sleep } = require('./lib');
@@ -79,10 +82,10 @@ module.exports = {
         && JSON.stringify(await B.ev(GROUPS('#dec-1'))) === '["Now","Behind a flag*","Question"]' && s.state === 'Not ready: 1 needs a fix, 1 question'
         && (await B.ev(`document.querySelector('#brief .brief-decisions li .vd-ch').hidden===false&&document.querySelectorAll('.decisions .vd-picked').length`)) === 2, { kept, s });
 
-      // Ready to merge only when every risk is OK and every decision has an option; a question is not ready.
+      // Ready for review only when every risk is OK and every decision has an option; a question is not ready.
       await press('#risk-1', 'ok'); await press('#risk-2', 'ok');
       s = await B.ev(PROG);
-      t.check(`verdicts ${th}: every risk OK and every decision given an option reads "Ready to merge"`, s.n === 'Risks 3/3 · Decisions 3/3 · Must read 0/4' && s.state === 'Ready to merge' && /ready/.test(s.cls) && s.jumps.length === 0, s);
+      t.check(`verdicts ${th}: every risk OK and every decision given an option reads "Ready for review"`, s.n === 'Risks 3/3 · Decisions 3/3 · Must read 0/4' && s.state === 'Ready for review' && /ready/.test(s.cls) && s.jumps.length === 0, s);
       await press('#dec-3', 'q');
       s = await B.ev(PROG);
       t.check(`verdicts ${th}: a question on a decision takes the state back to not ready`, s.state === 'Not ready: 1 question' && s.n.includes('Decisions 3/3'), s);
@@ -91,7 +94,7 @@ module.exports = {
       await press('#risk-3', 'q');
       t.check(`verdicts ${th}: so does a question on a risk`, (await B.ev(PROG)).state === 'Not ready: 1 question');
       await press('#risk-3', 'ok');
-      t.check(`verdicts ${th}: and clearing the questions makes it ready again`, (await B.ev(PROG)).state === 'Ready to merge');
+      t.check(`verdicts ${th}: and clearing the questions makes it ready again`, (await B.ev(PROG)).state === 'Ready for review');
       const col = await B.ev(`(function(){function bg(sel){return getComputedStyle(document.querySelector(sel)).backgroundColor;}return {on:bg('#risk-1 .vd-b[data-vd="ok"]'),off:bg('#risk-1 .vd-b[data-vd="fix"]'),surface:getComputedStyle(document.querySelector('.vd-prog')).backgroundColor,
         ready:getComputedStyle(document.querySelector('#pg-state')).color,not:(function(){document.querySelector('#risk-1 .vd-b[data-vd="ok"]').click();return getComputedStyle(document.querySelector('#pg-state')).color;})()};})()`);
       t.check(`verdicts ${th}: a chosen button and the state read apart from the rest (colours from tokens)`, col.on !== col.off && col.ready !== col.not, col);
@@ -200,7 +203,7 @@ module.exports = {
       t.check(`spot-check ${th}: the fix brief lists the file that was not routine`, md.includes('## Skim files that were not routine (1)\n\n- B #2 · `src/api/routes.ts:1`') && !/## Needs fix/.test(md), md);
       await B.ev(`[].find.call(document.querySelectorAll('#budget .b-spot li'),function(l){return /routes\\.ts/.test(l.textContent);}).querySelector('.vd-b[data-vd="ok"]').click()`);
       s = await B.ev(PROG);
-      t.check(`spot-check ${th}: every file Routine (and the rest done) reads "Ready to merge", and the warning goes`, s.state === 'Ready to merge' && s.n.endsWith('Spot-check 3/3') && (await B.ev(`document.querySelector('#budget .b-spotwarn').hidden`)), s);
+      t.check(`spot-check ${th}: every file Routine (and the rest done) reads "Ready for review", and the warning goes`, s.state === 'Ready for review' && s.n.endsWith('Spot-check 3/3') && (await B.ev(`document.querySelector('#budget .b-spotwarn').hidden`)), s);
       await t.shot(`spot-${th}`, '#budget');
 
       // Kept across a reload; the warning comes back with its mark.
@@ -212,6 +215,97 @@ module.exports = {
       t.check(`spot-check ${th}: two files that were not routine are counted and name both PRs`, (await B.ev(`document.querySelector('#budget .b-spotwarn').textContent`)) === "2 of 3 sampled skim files weren't routine — review the skim files of PR A, B more closely");
       t.noErrors(`spot-check ${th}: no page errors`);
     }
+
+    // Review mode (a colleague's change): the author's choices, Agree / Disagree / Question, the Approve / Request changes / Comment gate, Copy review.
+    const RV = t.url(t.fixtures, 'brief', 'review-mode', 'review.html');
+    const RVSPOT = t.url(t.fixtures, 'brief', 'review-mode', 'spot', 'review.html');
+    const NOMODE = t.url(t.fixtures, 'brief', 'review-mode', 'no-mode', 'review.html');
+    const COPYTEXT = `document.getElementById('vd-copy').textContent`;
+    for (const dark of [false, true]) {
+      const th = `review mode ${dark ? 'dark' : 'light'}`;
+      await t.fresh(RV, { steps: false, dark });
+      t.check(`${th}: the page carries its mode, and the author's option is marked and visible on each card`, (await B.ev(`JSON.parse(document.getElementById('review-config').textContent).mode`)) === 'review'
+        && (await B.ev(`[].map.call(document.querySelectorAll('.decisions [data-chosen]'),function(e){return e.textContent.trim().slice(0,13);}).join('|')`)) === 'Author chose:|Author chose:|Author chose:', await B.ev(`document.querySelectorAll('[data-chosen]').length`));
+      t.check(`${th}: a decision takes Agree, Disagree, or Question (no option buttons); risks keep OK, Needs fix, Question`, JSON.stringify(await B.ev(GROUPS('#dec-1'))) === '["Agree","Disagree","Question"]'
+        && JSON.stringify(await B.ev(GROUPS('#dec-3'))) === '["Agree","Disagree","Question"]' && JSON.stringify(await B.ev(GROUPS('#risk-1'))) === '["OK","Needs fix","Question"]');
+      s = await B.ev(PROG);
+      t.check(`${th}: the line counts the choices, and the button is Copy review (off)`, s.n === 'Risks 0/3 · Choices 0/3 · Must read 0/4' && s.state === 'Not ready: 3 risks open, 3 choices open' && s.copy
+        && (await B.ev(COPYTEXT)) === 'Copy review', s);
+      await press('#dec-1', 'agree'); await press('#dec-2', 'disagree'); await press('#dec-3', 'question');
+      t.check(`${th}: verdicts are stored by id as agree, disagree, question`, (await stored()) === '{"dec-1":"agree","dec-2":"disagree","dec-3":"question"}', await stored());
+      const lines = await B.ev(`[].map.call(document.querySelectorAll('#brief .brief-decisions li'),function(l){var c=l.querySelector('.vd-ch');return c&&!c.hidden?c.textContent:null;}).join('|')`);
+      t.check(`${th}: the brief's decision lines show the verdict`, lines === '→ Agree|→ Disagree|→ Question', lines);
+      await press('#dec-1', 'agree');
+      t.check(`${th}: the same button again clears it`, (await stored()) === '{"dec-2":"disagree","dec-3":"question"}', await stored());
+
+      // The gate: Request changes, else Comment, else Approve, else Not ready.
+      await t.fresh(RV, { steps: false, dark });
+      for (const id of ['risk-1', 'risk-2', 'risk-3']) await press('#' + id, 'ok');
+      await press('#dec-1', 'agree'); await press('#dec-2', 'agree');
+      t.check(`${th}: with a choice still open the line is Not ready`, (await B.ev(PROG)).state === 'Not ready: 1 choice open');
+      await press('#dec-3', 'agree');
+      s = await B.ev(PROG);
+      t.check(`${th}: every risk OK and every choice agreed reads Approve`, s.state === 'Approve' && /ready/.test(s.cls) && s.jumps.length === 0 && s.n === 'Risks 3/3 · Choices 3/3 · Must read 0/4', s);
+      await press('#dec-3', 'question');
+      s = await B.ev(PROG);
+      t.check(`${th}: a question on a choice reads Comment`, s.state === 'Comment: 1 question' && /not/.test(s.cls), s);
+      await press('#risk-3', 'q');
+      t.check(`${th}: questions on a risk and a choice both count`, (await B.ev(PROG)).state === 'Comment: 2 questions');
+      await press('#dec-1', 'disagree');
+      s = await B.ev(PROG);
+      t.check(`${th}: a Disagree wins over questions and reads Request changes, each count a button`, s.state === 'Request changes: 1 disagreement, 2 questions' && /request/.test(s.cls) && s.jumps.join() === 'disagree,question', s);
+      await press('#dec-1', 'agree'); await press('#risk-1', 'fix');
+      t.check(`${th}: so does a risk that needs a fix`, (await B.ev(PROG)).state === 'Request changes: 1 needs a fix, 2 questions');
+      await B.ev(`window.scrollTo(0,0)`);
+      await B.ev(`document.querySelector('#pg-state .pg-j[data-j="fix"]').click()`); await sleep(200);
+      t.check(`${th}: a count jumps to its item`, await B.ev(`(function(){var r=document.getElementById('risk-1').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;})()`));
+      const col = await B.ev(`getComputedStyle(document.querySelector('#pg-state')).color`);
+      await press('#risk-1', 'ok'); await press('#risk-3', 'ok'); await press('#dec-3', 'agree');
+      t.check(`${th}: Request changes reads apart from Approve (colour from tokens)`, col !== await B.ev(`getComputedStyle(document.querySelector('#pg-state')).color`), col);
+      await t.shot(`verdicts-review-${dark ? 'dark' : 'light'}`, '#brief');
+
+      // Copy review.
+      await t.fresh(RV, { steps: false, dark, seed: `(function(){var c=JSON.parse(document.getElementById('review-config').textContent),k='review-map:'+(c.storageKey||c.title)+':';localStorage.setItem(k+'notes',${JSON.stringify(JSON.stringify([NOTE]))});})()` });
+      t.check(`${th}: with only a note to say, Copy review is on`, !(await B.ev(PROG)).copy);
+      await press('#risk-1', 'fix'); await press('#risk-2', 'q'); await press('#risk-3', 'ok'); await press('#dec-1', 'disagree'); await press('#dec-2', 'question'); await press('#dec-3', 'agree');
+      const md = await B.ev(COPY);
+      const at = (re) => md ? md.search(re) : -1;
+      t.check(`${th}: the review starts with Request changes, the risks that need a fix with PR, text, and path:start-end`, !!md && /^# Review: Review sample\n\nMy review of this change/.test(md)
+        && /## Request changes \(1\)\n\n1\. \*\*High\*\* · A #1 — The tenant check is gone, so a token of one clinic opens another's data\n   - `src\/auth\/session\.ts:5-9`/.test(md), md);
+      t.check(`${th}: then Questions (the risk's, then the choice's), and Disagreements with the author's option`, /## Questions \(2\)\n\n1\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice\n   - `src\/api\/items\.ts:3-6`\n2\. Keep the 3 s timeout\? \(B #2\)\n/.test(md)
+        && /## Disagreements \(1\)\n\n- Ship the 404 for an unknown clinic now, or behind a flag\? \(B #2\) → author chose: Behind a flag\n/.test(md), md);
+      t.check(`${th}: then the notes, in that order, with no fix-brief sections and none for agreed choices`, /\n---\n\n# Review notes: Review sample/.test(md) && /Check the tenant\./.test(md)
+        && at(/## Request changes/) < at(/## Questions/) && at(/## Questions/) < at(/## Disagreements/) && at(/## Disagreements/) < at(/# Review notes/)
+        && !/## (Needs fix|Decisions|Open decision|Skim files)|Rename the route/.test(md), md);
+      t.check(`${th}: the button confirms, and goes back to Copy review`, (await B.ev(COPYTEXT)) === 'Copied ✓' && (await (async () => { await sleep(2300); return B.ev(COPYTEXT); })()) === 'Copy review');
+      t.noErrors(`${th}: no page errors`);
+
+      // A skim file that was not routine asks for changes, and is listed under Request changes.
+      await t.fresh(RVSPOT, { steps: false, dark });
+      for (const id of ['risk-1', 'risk-2', 'risk-3']) await press('#' + id, 'ok');
+      for (const id of ['dec-1', 'dec-2', 'dec-3']) await press('#' + id, 'agree');
+      s = await B.ev(PROG);
+      t.check(`${th}: with the sample unmarked the line is Not ready`, /^Not ready: \d spot-checks? unmarked$/.test(s.state), s);
+      await B.ev(`document.querySelectorAll('#budget .b-spot li .vd-b[data-vd="ok"]').forEach(function(b){b.click();})`);
+      t.check(`${th}: every sample file Routine reads Approve`, (await B.ev(PROG)).state === 'Approve', await B.ev(PROG));
+      await B.ev(`document.querySelector('#budget .b-spot li .vd-b[data-vd="no"]').click()`);
+      s = await B.ev(PROG);
+      t.check(`${th}: one file Not routine reads Request changes`, s.state === 'Request changes: 1 not routine', s);
+      const md2 = await B.ev(COPY);
+      t.check(`${th}: and the review lists it under Request changes`, /## Request changes \(1\)\n\n1\. .* · `[^`]+` · Not routine\n/.test(md2) && !/## Skim files/.test(md2), md2);
+      t.noErrors(`${th}: no page errors with a sample`);
+    }
+
+    // A page with no mode in its config renders as self: pick an option, "Ready for review", Copy fix brief.
+    await t.fresh(NOMODE, { steps: false });
+    t.check('no mode: the config has none, and a decision still takes one of its options', (await B.ev(`'mode' in JSON.parse(document.getElementById('review-config').textContent)`)) === false
+      && JSON.stringify(await B.ev(GROUPS('#dec-1'))) === '["Now","Behind a flag","Question"]' && (await B.ev(COPYTEXT)) === 'Copy fix brief');
+    for (const id of ['risk-1', 'risk-2', 'risk-3']) await press('#' + id, 'ok');
+    await press('#dec-1', 'o0'); await press('#dec-2', 'o0'); await press('#dec-3', 'd');
+    t.check('no mode: the gate reads Ready for review', (await B.ev(PROG)).state === 'Ready for review');
+    await press('#dec-3', 'q');
+    t.check('no mode: a question reads Not ready, as in self mode', (await B.ev(PROG)).state === 'Not ready: 1 question');
+    t.noErrors('no mode: no page errors');
 
     // The sample is the same for the same branches, and a page without one has none.
     await t.fresh(PAGE, { steps: false });

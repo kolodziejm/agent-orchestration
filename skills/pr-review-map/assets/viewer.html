@@ -637,11 +637,14 @@ ol.brief-risks .vd{margin-left:auto;flex:0 1 auto}
 .vd-row{margin:8px 0 0}
 .decisions .vd-picked{background:var(--ok-bg);color:var(--ok-fg);border-radius:6px;padding:2px 8px}
 .vd-ch{margin-left:6px;font-size:13px;font-weight:600;color:var(--ok-fg)}
-li[data-vd="q"] .vd-ch{color:var(--warn-fg)}
+li[data-vd="q"] .vd-ch,li[data-vd="question"] .vd-ch{color:var(--warn-fg)}
+li[data-vd="disagree"] .vd-ch{color:var(--risk-fg)}
+.decisions [data-chosen]{border-left:3px solid var(--ok-fg)}
 .vd-prog{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:10px 0 12px;padding:8px 12px;font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
 .pg-n{font-variant-numeric:tabular-nums;font-weight:600}
 .pg-state.ready{color:var(--ok-fg)}
 .pg-state.not{color:var(--warn-fg)}
+.pg-state.request{color:var(--risk-fg)}
 .pg-state .nt-b.lnk{padding:0 2px;font-size:inherit;color:inherit;text-decoration:underline}
 .vd-prog .nt-b#vd-copy{margin-left:auto}
 .b-spotnote{margin:2px 0 6px;font-size:14px;color:var(--muted);max-width:none}
@@ -4118,24 +4121,32 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
      localStorage under "verdicts" beside the notes, keyed by risk id, decision id, or "PR:path" for a spot-check file, so
      they survive a rebuild or a refresh of the page (which never edits the narrative). The progress line at the top of the
      brief (assemble.py writes it for a page read without script) counts them with the must-read files read and the
-     spot-check files marked, says "Ready to merge" (every risk OK, every decision given an option, every spot-check
+     spot-check files marked, says "Ready for review" (every risk OK, every decision given an option, every spot-check
      marked Routine) or "Not ready:" with what is open (each count jumps to the first such item), and keeps "Copy fix
      brief" in step: Markdown of the risks to fix or ask about, the chosen options and open decision questions, the
-     spot-check files that were not routine, and then the notes the notes panel shows (as "Copy notes" copies them). */
-  var VD=obj('verdicts'),VR=[],VDEC=[],VSP=[],vdReady=false,VDV={risk:['ok','fix','q'],spot:['ok','no']};
+     spot-check files that were not routine, and then the notes the notes panel shows (as "Copy notes" copies them).
+     Mode (CFG.mode, "self" when absent): in "review" mode (a colleague's change) a decision card is the author's choice,
+     marked with data-chosen, and takes Agree, Disagree, or Question (stored as agree, disagree, question); the gate reads
+     Request changes (a risk Needs fix, a decision Disagree, a spot-check file Not routine), else Comment (a question),
+     else Approve (everything has a verdict), else "Not ready:"; the button is "Copy review" (Request changes, Questions,
+     Disagreements, then the notes). A string "<key>Rv" replaces "<key>" in that mode. */
+  var RV=CFG.mode==='review',QV=RV?'question':'q';
+  function MS(k){return RV&&S[k+'Rv']!==undefined?S[k+'Rv']:S[k];}
+  var VD=obj('verdicts'),VR=[],VDEC=[],VSP=[],vdReady=false,VDV={risk:['ok','fix','q'],spot:['ok','no'],dec:['agree','disagree','question']};
   var vdProgEl=document.getElementById('vd-prog'),vdCopyEl=document.getElementById('vd-copy'),vdTimer=null;
   function vdLabel(k,v){return k==='spot'?(v==='ok'?S.spotOk:S.spotNo):v==='ok'?S.verOk:v==='fix'?S.verFix:S.verQ;}
   function vdOf(id){return VDEC.find(function(d){return d.id===id;});}
   /* The stored verdict of an item, '' when none or when it no longer fits the page (an option that is gone). */
   function vdVal(k,id){
     var v=own(VD,id);if(typeof v!=='string')return '';
+    if(k==='dec'&&RV)return VDV.dec.indexOf(v)>=0?v:'';
     if(k==='dec'){var d=vdOf(id),m=/^o(\d+)$/.exec(v);return v==='q'||v==='d'&&d&&!d.opts.length||m&&d&&+m[1]<d.opts.length?v:'';}
     return VDV[k]&&VDV[k].indexOf(v)>=0?v:'';
   }
   /* A verdict as a short word (the queue row's, the brief line's). */
   function vdWord(k,v){
     if(k!=='dec')return vdLabel(k,v);
-    return v==='q'?S.verQ:v==='d'?S.verDecided:'';
+    return v===QV?S.verQ:v==='d'?S.verDecided:v==='agree'?S.verAgree:v==='disagree'?S.verDisagree:'';
   }
   function vdOptLabel(d,v){var m=/^o(\d+)$/.exec(v),o=m&&d.opts[+m[1]];return o?o.label:'';}
   function vdSet(k,id,v,tog){
@@ -4168,27 +4179,29 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   }
   /* Everything the viewer counts, from the DOM and the verdicts. */
   function vdStats(){
-    var st={r:{n:VR.length,ok:0,fix:0,q:0},d:{n:VDEC.length,set:0,q:0},s:{n:VSP.length,ok:0,no:0},m:{n:0,read:0}};
+    var st={r:{n:VR.length,ok:0,fix:0,q:0},d:{n:VDEC.length,set:0,q:0,dis:0},s:{n:VSP.length,ok:0,no:0},m:{n:0,read:0}};
     VR.forEach(function(li){var v=vdVal('risk',li.id);if(v)st.r[v]++;});
-    VDEC.forEach(function(d){var v=vdVal('dec',d.id);if(v==='q')st.d.q++;else if(v)st.d.set++;});
+    VDEC.forEach(function(d){var v=vdVal('dec',d.id);if(v===QV)st.d.q++;else if(v==='disagree')st.d.dis++;else if(v)st.d.set++;});
     VSP.forEach(function(x){var v=vdVal('spot',x.key);if(v)st.s[v]++;});
     [].forEach.call(document.querySelectorAll('#budget .b-group[data-b="must"] .b-list>li'),function(li){st.m.n++;if(li.classList.contains('r-read'))st.m.read++;});
-    st.r.open=st.r.n-st.r.ok-st.r.fix-st.r.q;st.d.open=st.d.n-st.d.set-st.d.q;st.s.open=st.s.n-st.s.ok-st.s.no;
+    st.r.open=st.r.n-st.r.ok-st.r.fix-st.r.q;st.d.open=st.d.n-st.d.set-st.d.q-st.d.dis;st.s.open=st.s.n-st.s.ok-st.s.no;
     st.q=st.r.q+st.d.q;
     st.ready=st.r.n+st.d.n+st.s.n>0&&st.r.ok===st.r.n&&st.d.set===st.d.n&&st.s.ok===st.s.n;
+    st.gate=!RV?(st.ready?'ready':'not'):st.r.fix||st.d.dis||st.s.no?'request':st.q?'comment':st.ready?'approve':'not';
     return st;
   }
   function vdJump(j){
     var el=null;
     if(j==='fix'||j==='openRisk'||j==='question')el=VR.find(function(li){var v=vdVal('risk',li.id);return j==='fix'?v==='fix':j==='question'?v==='q':!v;});
-    if(!el&&j==='question'){var d=VDEC.find(function(x){return vdVal('dec',x.id)==='q';});el=d&&d.li;}
+    if(!el&&j==='question'){var d=VDEC.find(function(x){return vdVal('dec',x.id)===QV;});el=d&&d.li;}
+    if(j==='disagree'){var g=VDEC.find(function(x){return vdVal('dec',x.id)==='disagree';});el=g&&g.li;}
     if(j==='openDec'){var o=VDEC.find(function(x){return !vdVal('dec',x.id);});el=o&&o.li;}
     if(j==='openSpot'||j==='notRoutine'){var sp=VSP.find(function(x){var v=vdVal('spot',x.key);return j==='openSpot'?!v:v==='no';});el=sp&&sp.li;}
     if(!el)return;
     el.scrollIntoView({block:'center'});
     var b=el.querySelector('.vd-b[aria-pressed="true"],.vd-b');if(b)b.focus({preventScroll:true});
   }
-  function vdPlus(parts,key,n,j){if(n)parts.push([j,(typeof S[key]==='string'?S[key]:plw(S[key],n)).replace('{n}',n)]);}
+  function vdPlus(parts,key,n,j){if(n)parts.push([j,(typeof MS(key)==='string'?MS(key):plw(MS(key),n)).replace('{n}',n)]);}
   /* The progress line, the spot-check warning, and the marks on the rows, from the verdicts. */
   function vdSync(){
     if(!vdReady)return;
@@ -4207,13 +4220,15 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     if(P){
       var n=P.querySelector('#pg-n'),box=P.querySelector('#pg-state');
       if(n)n.textContent=[['progRisks',st.r.n,st.r.n-st.r.open],['progDecisions',st.d.n,st.d.n-st.d.open],['progMust',st.m.n,st.m.read],['progSpot',st.s.n,st.s.ok+st.s.no]]
-        .filter(function(x){return x[1];}).map(function(x){return S[x[0]].replace('{n}',x[2]).replace('{m}',x[1]);}).join(' · ');
+        .filter(function(x){return x[1];}).map(function(x){return MS(x[0]).replace('{n}',x[2]).replace('{m}',x[1]);}).join(' · ');
       if(box){
-        box.textContent='';box.className='pg-state '+(st.ready?'ready':'not');
-        var lead=document.createElement('strong');lead.textContent=st.ready?S.progReady:S.progNot;box.appendChild(lead);
-        if(!st.ready){
+        var gate=st.gate,done=gate==='ready'||gate==='approve';
+        box.textContent='';box.className='pg-state '+(done?'ready':gate==='request'?'request':'not');
+        var lead=document.createElement('strong');
+        lead.textContent=gate==='ready'?S.progReady:gate==='approve'?S.progApproveRv:gate==='request'?S.progRequestRv:gate==='comment'?S.progCommentRv:S.progNot;box.appendChild(lead);
+        if(!done){
           var parts=[];
-          vdPlus(parts,'progFix',st.r.fix,'fix');vdPlus(parts,'progQuestion',st.q,'question');vdPlus(parts,'progOpenRisk',st.r.open,'openRisk');
+          vdPlus(parts,'progFix',st.r.fix,'fix');vdPlus(parts,'progDisagree',st.d.dis,'disagree');vdPlus(parts,'progQuestion',st.q,'question');vdPlus(parts,'progOpenRisk',st.r.open,'openRisk');
           vdPlus(parts,'progOpenDec',st.d.open,'openDec');vdPlus(parts,'progOpenSpot',st.s.open,'openSpot');
           if(st.s.no)parts.push(['notRoutine',S.progNotRoutine.replace('{n}',st.s.no)]);
           parts.forEach(function(x,i){
@@ -4250,29 +4265,35 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   }
   /* Fix brief: Markdown for an agent or for PR comments; '' when there is nothing to say. */
   function fixBrief(){
-    var out=[],title=CFG.title||document.title||'',fix=[],qs=[],choice=[],ask=[],no=[];
+    var out=[],title=CFG.title||document.title||'',fix=[],qs=[],choice=[],ask=[],no=[],dis=[];
     VR.forEach(function(li){var v=vdVal('risk',li.id);if(v==='fix')fix.push(li);else if(v==='q')qs.push(li);});
     VDEC.forEach(function(d){
-      var v=vdVal('dec',d.id),q=d.li.querySelector('.q'),t=(q?q.textContent:vdText(d.li)).replace(/\s+/g,' ').trim(),w=whoOf(d.li);
-      if(v==='q')ask.push('- '+t+(w?' ('+prName(w)+')':''));
-      else if(v)choice.push('- '+t+(w?' ('+prName(w)+')':'')+' → **'+(v[0]==='o'?vdOptLabel(d,v):S.verDecided)+'**');
+      var v=vdVal('dec',d.id),q=d.li.querySelector('.q'),t=(q?q.textContent:vdText(d.li)).replace(/\s+/g,' ').trim(),w=whoOf(d.li),line=t+(w?' ('+prName(w)+')':'');
+      if(v===QV)ask.push(line);
+      else if(v==='disagree')dis.push(line+(d.chosen?' → '+fmt(S.fixAuthorChose,{o:d.chosen}):''));
+      else if(v&&!RV)choice.push(line+' → **'+(v[0]==='o'?vdOptLabel(d,v):S.verDecided)+'**');
     });
     VSP.forEach(function(x){
       if(vdVal('spot',x.key)!=='no')return;
-      no.push('- '+prName(x.pr)+' · '+mdCode(x.r.path+':'+(x.r.a===x.r.b?x.r.a:x.r.a+'-'+x.r.b)));
+      no.push(prName(x.pr)+' · '+mdCode(x.r.path+':'+(x.r.a===x.r.b?x.r.a:x.r.a+'-'+x.r.b)));
     });
-    function risks(list,head){
-      if(!list.length)return;
-      out.push('','## '+fmt(head,{n:list.length}),'');
+    function risks(list,head,extra){
+      if(!list.length&&!extra.length)return;
+      out.push('','## '+fmt(head,{n:list.length+extra.length}),'');
       list.forEach(function(li,i){
         var sev=li.querySelector('.sev'),w=whoOf(li);
         out.push((i+1)+'. '+(sev?'**'+sev.textContent.trim()+'**'+(w?' · ':' '):'')+(w?prName(w)+' ':'')+(sev||w?'— ':'')+vdText(li));
         vdRefs(li).forEach(function(r){out.push('   - '+mdCode(r));});
       });
+      extra.forEach(function(t,i){out.push((list.length+i+1)+'. '+t);});
     }
-    risks(fix,S.fixNeedsFix);risks(qs,S.fixQuestions);
-    [[choice,S.fixDecisions],[ask,S.fixOpenDecisions],[no,S.fixNotRoutine]].forEach(function(x){if(x[0].length)out.push('','## '+fmt(x[1],{n:x[0].length}),'',x[0].join('\n'));});
-    var md=out.length?['# '+S.fixTitle+(title?': '+title:''),'',S.fixIntro].concat(out).join('\n')+'\n':'',list=shownNotes();
+    function bullets(list,head){if(list.length)out.push('','## '+fmt(head,{n:list.length}),'',list.map(function(x){return '- '+x;}).join('\n'));}
+    if(RV){
+      risks(fix,S.fixRequestChanges,no.map(function(x){return x+' · '+S.spotNo;}));risks(qs,S.fixQuestions,ask);bullets(dis,S.fixDisagreements);
+    }else{
+      risks(fix,S.fixNeedsFix,[]);risks(qs,S.fixQuestions,[]);bullets(choice,S.fixDecisions);bullets(ask,S.fixOpenDecisions);bullets(no,S.fixNotRoutine);
+    }
+    var md=out.length?['# '+MS('fixTitle')+(title?': '+title:''),'',MS('fixIntro')].concat(out).join('\n')+'\n':'',list=shownNotes();
     if(list.length)md=(md?md+'\n---\n\n':'')+notesMarkdown(list);
     return md;
   }
@@ -4280,7 +4301,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   if(vdCopyEl)vdCopyEl.addEventListener('click',function(){
     var text=fixBrief();if(!text)return;nManual.hidden=true;
     copyText(text,function(ok){
-      if(ok){say(S.fixCopiedMsg);status(S.fixCopiedMsg);vdCopyEl.textContent=S.fixCopied;clearTimeout(vdTimer);vdTimer=setTimeout(function(){vdCopyEl.textContent=S.fixCopy;},2000);return;}
+      if(ok){say(MS('fixCopiedMsg'));status(MS('fixCopiedMsg'));vdCopyEl.textContent=S.fixCopied;clearTimeout(vdTimer);vdTimer=setTimeout(function(){vdCopyEl.textContent=MS('fixCopy');},2000);return;}
       var ta=document.getElementById('nt-manual-text');document.getElementById('nt-panel').open=true;ta.value=text;nManual.hidden=false;ta.focus();ta.select();
     });
   });
@@ -4296,13 +4317,17 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   });
   [].forEach.call(document.querySelectorAll('.decisions>li'),function(li){
     if(!DEC_ID.test(li.id)||gEl.contains(li))return;
-    var d={li:li,id:li.id,opts:[],line:null},row=document.createElement('div'),items=[];
-    [].forEach.call(li.querySelectorAll('[data-option]'),function(el){
+    var d={li:li,id:li.id,opts:[],line:null,chosen:''},row=document.createElement('div'),items=[];
+    if(RV){
+      var c=li.querySelector('[data-chosen]');
+      if(c)d.chosen=c.getAttribute('data-chosen').trim()||trunc(vdText(c).replace(/^[^:]*:\s*/,''),60);
+      items.push(['agree',S.verAgree,'ok'],['disagree',S.verDisagree,'fix']);
+    }else[].forEach.call(li.querySelectorAll('[data-option]'),function(el){
       var l=el.getAttribute('data-option').trim()||trunc(vdText(el).replace(/^[^:]*:\s*/,''),40),rec=el.classList.contains('rec');
       d.opts.push({el:el,label:l});items.push(['o'+(d.opts.length-1),rec?fmt(S.verOptRec,{o:l}):l,'pick']);
     });
     if(!items.length)items.push(['d',S.verDecided,'pick']);
-    items.push(['q',S.verQ,'q']);
+    items.push([QV,S.verQ,'q']);
     row.className='vd-row';row.appendChild(vdGroup('dec',li.id,items));
     var add=li.querySelector('.g-radd');if(add)li.insertBefore(row,add);else li.appendChild(row);
     var a=document.querySelector('#brief .brief-decisions a[href="#'+li.id+'"]');

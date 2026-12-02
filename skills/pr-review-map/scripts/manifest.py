@@ -22,6 +22,7 @@ from pathlib import Path
 
 NAME = "review-map.json"
 VERSION = 1
+MODES = ("self", "review")  # whose change the page is for: your own (decisions to pick) or a colleague's (choices to agree with)
 KEY = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*")  # also a command-line value, so no leading "-"
 # A revision as git takes it on the command line: no white space or control character anywhere, and no leading "-",
 # which git would read as an option (`--output=<file>` writes a file).

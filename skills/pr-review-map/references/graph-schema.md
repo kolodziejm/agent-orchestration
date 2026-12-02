@@ -364,7 +364,7 @@ The skim class (`pattern`) is most of the lines the reader skips, so a large cha
 by `refresh.py`) and lists them under "Spot-check (n)" after the Read list, each a code link at the file's first changed line
 with a plain line under the heading ("Routine files picked at random. If any is not routine, the skim class can't be
 trusted."). The reader marks each Routine or Not routine; one Not routine shows a warning naming its PR and keeps the progress
-line from reading "Ready to merge".
+line from reading "Ready for review".
 
 The pick is deterministic: seeded from every PR's key and tip, so reassembling the same branches gives the same files and a
 branch that moved can give others. A candidate is a changed `pattern` node of its own (not a group, not generated, not

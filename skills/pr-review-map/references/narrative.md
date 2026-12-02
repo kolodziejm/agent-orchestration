@@ -125,24 +125,35 @@ the whole change, never per PR, every part a one-liner, a part with nothing in i
   together, a platform or surface a PR touches that nobody ran. One line each, in `ul.gaps`. The verification
   table stays in "Before merging".
 - **Decisions**: one line per decision, in the order of "Before merging", linking to its card
-  (`<a href="#dec-N">`, the card is `<li id="dec-N">` there). The question only; the recommendation and the
-  alternatives stay in the card. The viewer appends the chosen option to the line ("→ Behind a flag").
+  (`<a href="#dec-N">`, the card is `<li id="dec-N">` there). The question only; the recommendation (`self`) or
+  the author's choice (`review`) and the alternatives stay in the card. The viewer appends the verdict to the line
+  ("→ Behind a flag" in `self`, "→ Agree" in `review`).
 - **Screens (generated, only when the user asked for screenshots)**: `assemble.py --screens` puts a "Screens" block right after
   this list (at the top of the brief when there is no `ul.brief-users`): one card per before/after pair. Write nothing for it;
   the workflow and `screens.json` are in `references/screenshots.md`.
 - **Verdicts and the progress line (generated, nothing to write)**: every risk with an id takes OK, Needs fix, or
-  Question, and every decision card takes one of its options or Question (a card with no `data-option` takes "Decided"
-  or Question); clicking the chosen button again clears it. They live in the reader's localStorage under the page's storage
-  key, keyed by `risk-N` / `dec-N` (and `PR:path` for a spot-check file), so they survive `assemble.py` and `refresh.py`
-  as long as the ids stay. `assemble.py` writes one progress line at the top of the brief and the viewer keeps it current:
-  `Risks 5/7 · Decisions 3/5 · Must read 12/17 · Spot-check 2/3` (a part with nothing to count is left out), then
-  **Ready to merge** (every risk OK, every decision has an option, every spot-check file Routine, no question open) or
-  **Not ready:** with counts ("2 need a fix, 1 question, 2 risks open"), each a button that jumps to the first such item. A page
-  with no risk ids, no decision cards, and no budget has no line. Beside it, **Copy fix brief** copies Markdown for an agent
-  or for PR comments: the risks to fix and the questions (text, PR, and the `path:start-end` of each code link), the chosen
-  decision options, the open decision questions, the spot-check files that were not routine, then the review notes the
-  notes panel shows (as "Copy notes" writes them); a section with nothing in it is left out. In the overlay, `o`, `n`, and `?`
-  set OK, Needs fix, and Question on a risk entry (`o` and `n`: Routine and Not routine on a spot-check entry).
+  Question. In `self` mode every decision card takes one of its options or Question (a card with no `data-option`
+  takes "Decided" or Question); in `review` mode it takes Agree, Disagree, or Question, stored as `agree`,
+  `disagree`, `question`. Clicking the chosen button again clears it. They live in the reader's localStorage under
+  the page's storage key, keyed by `risk-N` / `dec-N` (and `PR:path` for a spot-check file), so they survive
+  `assemble.py` and `refresh.py` as long as the ids stay. `assemble.py` writes one progress line at the top of the
+  brief and the viewer keeps it current: `Risks 5/7 · Decisions 3/5 · Must read 12/17 · Spot-check 2/3` ("Choices"
+  in `review`; a part with nothing to count is left out), then the gate, each count a button that jumps to the first
+  such item. A page with no risk ids, no decision cards, and no budget has no line. The mode is `--mode self|review`
+  (default `self`; a page without one reads as `self`).
+  - **`self` gate**: **Ready for review** (every risk OK, every decision has an option, every spot-check file
+    Routine, no question open) or **Not ready:** with counts ("2 need a fix, 1 question, 2 risks open"). Beside it,
+    **Copy fix brief** copies Markdown for an agent or for PR comments: the risks to fix and the questions (text,
+    PR, and the `path:start-end` of each code link), the chosen decision options, the open decision questions, the
+    spot-check files that were not routine, then the review notes the notes panel shows (as "Copy notes" writes
+    them); a section with nothing in it is left out.
+  - **`review` gate**: **Request changes:** when any risk is Needs fix, any decision Disagree, or any spot-check
+    file Not routine; else **Comment:** when any Question; else **Approve** when every item has a verdict; else
+    **Not ready:** with the open counts. Beside it, **Copy review** copies Markdown with the sections Request
+    changes (the risks to fix and the Not routine files), Questions (risks and decisions), Disagreements (each with
+    the author's option), then the notes; empty sections are left out.
+  In the overlay, `o`, `n`, and `?` set OK, Needs fix, and Question on a risk entry (`o` and `n`: Routine and Not
+  routine on a spot-check entry).
 
 ## 3. Architecture (optional)
 
@@ -246,8 +257,8 @@ Rules for the bullets:
   not every bullet.
 - A behaviour change users or callers will notice (a new default, a removed option,
   another status code or message) starts with `<strong>Behaviour change:</strong>`. It
-  is a fact of the PR, not a risk: it becomes a "Decisions for you" card only when the
-  owner alone must decide whether to ship it.
+  is a fact of the PR, not a risk: it becomes a "Decisions for you" card (`review`: an "Author's choices" card)
+  only when the owner alone must decide whether to ship it (`review`: the author chose it and you may disagree).
 - A business rule that changed is a bullet here, with concrete values (the input and
   the result), not a table.
 - A file the graph marks as combined by hand in a merge (a `conflict` entry of kind
@@ -260,7 +271,7 @@ the graph to that PR (`data-order="bottom"` opens it in dependency order).
 ## 6. Before merging
 
 One section, three groups in this order. Leave out a group with nothing in it, except
-"Decisions for you": if there are none, say so in one line. Show file links as written in
+"Decisions for you" ("Author's choices" in `review`): if there are none, say so in one line. Show file links as written in
 `<code>path:line</code>`; the viewer displays them as a short name with the line
 (`session.php:182`) and puts the full path on hover, so do not shorten them yourself.
 
@@ -301,7 +312,7 @@ One section, three groups in this order. Leave out a group with nothing in it, e
 </section>
 ```
 
-- **Decisions for you**: only what the owner alone can decide, a product, risk, or rollout
+- **Decisions for you** (`self`): only what the owner alone can decide, a product, risk, or rollout
   trade-off. "Is this code correct?" is not a decision; it goes under "Look closely" (below)
   or becomes a verification gap. Ranked, most consequential first, no padding. Each card:
   - the question as one sentence (the tag is the PR it is about);
@@ -317,6 +328,18 @@ One section, three groups in this order. Leave out a group with nothing in it, e
   stable, since a choice is stored as its position in the card.
   The "Add as note" button appears on these cards only. Each card is an `li` with `id="dec-N"`, which the
   brief's "Decisions" line links to.
+- **Author's choices** (`review`; the same section, with `<h3>Author's choices</h3>`): what the author chose, as
+  seen from the PR description, commits, and code; not what you would pick. Ranked, most consequential first. Each
+  card (`li#dec-N`, the tag is the PR):
+  - the question the author faced, as one sentence (`p.q`);
+  - the author's choice with its reason, in `p.rec` with `data-chosen="short label"` (the label is quoted in the
+    copied review; without a value the viewer takes the start of the text), and the evidence you found for it. If
+    the PR does not say why, write that;
+  - the alternatives with their consequence, one line each (`ul.alts`, no `data-option`);
+  - your view in one line when you have one, with its evidence (`p.rec none` when it is missing);
+  - small code links at the end (`p.refs`).
+  The reader answers Agree, Disagree, or Question. `validate.py` warns when a card of a `review` page has no
+  `data-chosen`. Everything else about the cards is as in `self`.
 - **Verification**: one row per PR with the tested short SHA (the PR's tip, as the merge
   order shows it; if the tested commit was not recorded, say so in the details) and columns
   chosen for this report from what matters (Tests, Browser, Simulator, Real device,
@@ -352,7 +375,7 @@ decision, or a risk of the brief already says.
 
 `panel`, `tag`, `callout warn|risk|ok`, `details > summary + .body`, `steps`,
 `brief-users`, `contracts` (+ `td.kind`), `brief-risks` + `sev-h|sev-m|sev-l` + `sev` (the `li` has `id="risk-N"`), `brief-decisions`,
-`decisions` (`q`, `rec`, `rec none`, `alts`, `refs`; `data-option` on `rec` and the `alts` items), `verif` + `v-ran|v-not|v-na`, `gaps`, `after`,
+`decisions` (`q`, `rec`, `rec none`, `alts`, `refs`; `data-option` on `rec` and the `alts` items, `data-chosen` on the `rec` of the author's option in `review`), `verif` + `v-ran|v-not|v-na`, `gaps`, `after`,
 `look`, `risk-list` + `sev-h|sev-m|sev-l` + `who` (older reports), `changes`, `diagram` + `pre.mermaid`,
 `pre.code`, `pill ok|warn|risk`, `sub`.
 Theme tokens: `--bg --surface --fg --muted --line --soft --accent --accent-ink`,

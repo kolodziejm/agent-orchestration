@@ -1273,7 +1273,7 @@ class ReviewMapRefreshTests(unittest.TestCase):
                                           "context": 3, "maxLines": 500, "strict": True})
         self.assertEqual(m["assemble"], {"graph": "graphs.json", "diffs": "diffs.json", "narrative": "narrative.html", "title": "Refresh Test",
                                          "lang": "pl", "strings": "strings.json", "storageKey": "items-review", "target": "local",
-                                         "spotCheck": 3, "screens": None, "template": None, "out": "review.html", "previous": None})
+                                         "mode": "self", "spotCheck": 3, "screens": None, "template": None, "out": "review.html", "previous": None})
         other = self.root / "no-manifest"
         other.mkdir()
         run_script("build_graph.py", "--out", str(other / "g.json"), "--pr", "A", str(self.repo), "main...feat", "--no-manifest")
@@ -1302,6 +1302,47 @@ class ReviewMapRefreshTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertNotEqual(refused.returncode, 0)
                 self.assertIn("spotCheck must be an integer from 0 to 20", refused.stdout + refused.stderr)
+
+    def test_the_mode_is_recorded_replayed_by_refresh_and_a_page_or_manifest_without_it_is_self(self):
+        """This test will fail when assemble.py --mode (self or review, default self) is not recorded in review-map.json and embedded in the page's config, refresh.py does not hand it back to assemble.py, a manifest without it is not read as self, a value other than self or review is accepted, or validate.py stays quiet about a review-mode decision card with no data-chosen (or warns when every card has one or in self mode)."""
+        d = self.root / "mode-manifest"
+        shutil.copytree(self.scratch, d, ignore=shutil.ignore_patterns("review.html", "previous.json"))
+        narrative = d / "narrative.html"
+        narrative.write_text(narrative.read_text(encoding="utf-8").replace(
+            "<footer>", '<section id="decisions"><ol class="decisions"><li id="dec-1"><p class="q">Q?</p><p class="rec" data-chosen="A">Author chose: A</p></li>'
+                        '<li id="dec-2"><p class="q">R?</p></li></ol></section>\n<footer>'), encoding="utf-8")
+        assemble_args = ["--graph", str(d / "graphs.json"), "--diffs", str(d / "diffs.json"), "--narrative", str(narrative), "--title", "Refresh Test",
+                         "--lang", "pl", "--strings", str(d / "strings.json"), "--storage-key", "items-review", "--target", "local", "--out", str(d / "review.html")]
+        manifest = d / "review-map.json"
+        recorded = lambda: json.loads(manifest.read_text(encoding="utf-8"))["assemble"]["mode"]  # noqa: E731
+        configured = lambda: embedded_json((d / "review.html").read_text(encoding="utf-8"), "review-config")["mode"]  # noqa: E731
+        run_script("assemble.py", *assemble_args)
+        self.assertEqual((recorded(), configured()), ("self", "self"))
+        self.assertNotIn("data-chosen", run_script("validate.py", str(d / "review.html")).stdout)
+        refused = run_script("assemble.py", *assemble_args, "--mode", "colleague", "--no-manifest", check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        run_script("assemble.py", *assemble_args, "--mode", "review")
+        self.assertEqual((recorded(), configured()), ("review", "review"))
+        page = (d / "review.html").read_text(encoding="utf-8")
+        self.assertIn("Copy review", page)  # the button of the static progress line, in review mode
+        result = run_script("validate.py", str(d / "review.html"))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("review mode: decision card dec-2 has no data-chosen", result.stdout)
+        self.assertNotIn("decision card dec-1", result.stdout)
+        run_script("refresh.py", str(d), "--assemble-only")
+        self.assertEqual((recorded(), configured()), ("review", "review"))  # replayed, not reset
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        del data["assemble"]["mode"]
+        manifest.write_text(json.dumps(data), encoding="utf-8")
+        run_script("refresh.py", str(d), "--assemble-only")
+        self.assertEqual((recorded(), configured()), ("self", "self"))  # a manifest from before modes
+        for bad in ("colleague", None, 1):
+            data["assemble"]["mode"] = bad
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            result = run_script("refresh.py", str(d), "--assemble-only", check=False)
+            with self.subTest(bad=bad):
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("mode must be one of self, review", result.stdout + result.stderr)
 
     def test_refresh_rebuilds_from_the_directory_and_reports_what_moved(self):
         """This test will fail when refresh.py does not resolve the branch to its new tip, print old -> new tips and the change counts, carry over the inputs (title, language, strings, storage key, target), warn about the narrative's old tip (a "Verified" bullet bound to it) with its line, show the new tip in the generated merge-order header, skip an overlay entry for a removed file instead of failing, update the manifest's tips, or writes to the repository."""

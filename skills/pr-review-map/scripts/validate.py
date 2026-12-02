@@ -41,6 +41,8 @@ Checks, each an error unless noted:
   * the previous version's data (review-config "previous", from refresh.py), when
     present: {"generation": n, "tips": {KEY: sha}, "files": {KEY: {path: fingerprint}}};
     review-config "generation", when present, an integer from 0 to 2**31
+  * review-config "mode", when present, `self` or `review`; in review mode a decision card (`li#dec-N`) without a
+    `data-chosen` element is a warning
 Python 3 standard library plus node on PATH (skip node only where it is missing).
 """
 
@@ -337,6 +339,16 @@ def main() -> int:
     gen = config.get("generation", 0) if isinstance(config, dict) else 0
     if not isinstance(gen, int) or isinstance(gen, bool) or not 0 <= gen <= 2**31:
         errors.append('review-config "generation" must be an integer from 0 to 2**31')
+    mode = config.get("mode", "self") if isinstance(config, dict) else "self"
+    if mode not in manifest.MODES:
+        errors.append(f'review-config "mode" must be one of {", ".join(manifest.MODES)}')
+    elif mode == "review":
+        for card in re.split(r'(?=<li\b[^>]*\bid="dec-)', markup)[1:]:
+            card = re.split(r"</ol\s*>", card, maxsplit=1)[0]
+            if "data-chosen" not in card:
+                found = re.search(r'\bid="(dec-[^"]*)"', card)
+                warnings.append(f"review mode: decision card {found.group(1) if found else 'dec-?'} has no data-chosen "
+                                "(the author's option, shown on the card and in the copied review; references/narrative.md)")
 
     size = len(page.encode("utf-8"))
     print(f"{args.page}: {size // 1024} KB, {len(blocks)} inline scripts checked")

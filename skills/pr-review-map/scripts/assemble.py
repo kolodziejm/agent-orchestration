@@ -34,8 +34,12 @@ UI strings come from assets/strings.json for --lang, overridden key by key by
 the HTML parser out of the data.
 
 The brief gets one generated progress line at its top (verdicts on the risks `id="risk-N"` and the decisions `id="dec-N"` of the
-narrative, the must-read files, the spot-check; "Ready to merge" or "Not ready:" with counts) and a "Copy fix brief" button; the
+narrative, the must-read files, the spot-check; "Ready for review" or "Not ready:" with counts) and a "Copy fix brief" button; the
 viewer keeps it up to date from the reader's verdicts, which live in localStorage beside the notes.
+
+--mode self|review (default self; recorded in review-map.json, replayed by refresh.py, embedded in the page's config as `mode`) says whose
+change it is: your own (decisions are yours to pick; "Ready for review", "Copy fix brief") or a colleague's (decisions are the author's
+choices to agree or disagree with; the gate reads "Approve", "Comment:", or "Request changes:"; "Copy review"). A page without a mode is self.
 
 --screens names a screens.json (scripts/screens.py, references/screenshots.md): the before/after screenshots, taken only
 when the user asked for them. It is checked as `screens.py check` does (a failure stops the build), each image is embedded as a
@@ -239,23 +243,28 @@ def count_text(strings: dict, key: str, n: int) -> str:
     return plural_form(strings[key], n).replace("{n}", str(n))
 
 
-def progress_html(strings: dict, risks: int, decisions: int, must: int, spot: int) -> str:
+def mode_key(strings: dict, key: str, mode: str) -> str:
+    """The string key for `mode`: `<key>Rv` in review mode when the catalog has it, else `key` (the viewer does the same)."""
+    return key + "Rv" if mode == "review" and isinstance(strings.get(key + "Rv"), (str, dict)) else key
+
+
+def progress_html(strings: dict, risks: int, decisions: int, must: int, spot: int, mode: str = "self") -> str:
     """The brief's progress line as the page starts out, with no verdict given: counters ("Risks 0/7 · Decisions 0/5 ·
-    Must read 0/17 · Spot-check 0/3"), then "Not ready:" with what is open, and the "Copy fix brief" button (off until there
-    is something to copy). The viewer rewrites the counters and the state from the reader's verdicts, so a page read without
+    Must read 0/17 · Spot-check 0/3"), then "Not ready:" with what is open, and the "Copy fix brief" button ("Copy review" in
+    review mode; off until there is something to copy). The viewer rewrites the counters and the state from the reader's verdicts, so a page read without
     script shows this. Empty when the change has nothing to track."""
     if not (risks or decisions or must or spot):
         return ""
     counters = " · ".join(strings[key].replace("{n}", "0").replace("{m}", str(total)) for key, total in
-                          (("progRisks", risks), ("progDecisions", decisions), ("progMust", must), ("progSpot", spot)) if total)
+                          (("progRisks", risks), (mode_key(strings, "progDecisions", mode), decisions), ("progMust", must), ("progSpot", spot)) if total)
     state = ""
     if risks or decisions or spot:
         parts = [f'<button type="button" class="nt-b lnk pg-j" data-j="{jump}">{html.escape(count_text(strings, key, total))}</button>'
-                 for jump, key, total in (("openRisk", "progOpenRisk", risks), ("openDec", "progOpenDec", decisions), ("openSpot", "progOpenSpot", spot)) if total]
+                 for jump, key, total in (("openRisk", "progOpenRisk", risks), ("openDec", mode_key(strings, "progOpenDec", mode), decisions), ("openSpot", "progOpenSpot", spot)) if total]
         state = f'<span class="pg-state not" id="pg-state" aria-live="polite"><strong>{html.escape(strings["progNot"])}</strong> ' + ", ".join(parts) + "</span>"
     return (f'<div class="vd-prog" id="vd-prog" role="group" aria-label="{html.escape(strings["progLabel"], quote=True)}">'
             f'<span class="pg-n" id="pg-n">{html.escape(counters)}</span>{state}'
-            f'<button type="button" class="nt-b" id="vd-copy" disabled>{html.escape(strings["fixCopy"])}</button></div>')
+            f'<button type="button" class="nt-b" id="vd-copy" disabled>{html.escape(strings[mode_key(strings, "fixCopy", mode)])}</button></div>')
 
 
 def with_progress(head: str, block: str) -> str:
@@ -401,6 +410,9 @@ def main() -> int:
     parser.add_argument("--spot-check", type=int, default=attention.SPOT_DEFAULT, metavar="N",
                         help=f"skim files of the spot-check sample, large changes only (default {attention.SPOT_DEFAULT}, 0 off, at most {attention.SPOT_MAX})")
     parser.add_argument("--screens", type=Path, help="screens.json: before/after screenshots to show in the brief (only when the user asked for them)")
+    parser.add_argument("--mode", choices=manifest.MODES, default="self",
+                        help="self: your own change, decisions are yours to pick; review: a colleague's change, decisions are the author's choices "
+                             "to agree or disagree with (default self)")
     parser.add_argument("--no-manifest", action="store_true", help="do not record this run in review-map.json")
     args = parser.parse_args()
 
@@ -419,7 +431,7 @@ def main() -> int:
     budget = budget_section(graph, diffs, strings, args.spot_check) if size == "large" else ""
     must, spot = (len(re.findall(r"<li>", "".join(re.findall(rf'<div class="b-group" data-b="{name}">.*?</div>', budget, re.DOTALL)))) for name in ("must", "spot"))
     head = with_progress(head, progress_html(strings, len(re.findall(r'<li\b[^>]*\bid="risk-[^"]*"', head)),
-                                             len(re.findall(r'<li\b[^>]*\bid="dec-[^"]*"', head + body)), must, spot))
+                                             len(re.findall(r'<li\b[^>]*\bid="dec-[^"]*"', head + body)), must, spot, args.mode))
     head = "\n\n".join(part for part in (head, budget, merge_order(graph, strings, size == "small")) if part)
 
     prs = []
@@ -435,7 +447,7 @@ def main() -> int:
     for parent in graph.get("parents") or []:
         pr_css.append(f".c-{parent['key']}{{--c:{first[parent['parts'][0]]}}}")
     storage_key = args.storage_key or re.sub(r"[^a-z0-9]+", "-", args.title.lower()).strip("-")[:60] or "review"
-    config = {"lang": args.lang, "title": args.title, "storageKey": storage_key, "target": args.target, "strings": strings, "prs": prs}
+    config = {"lang": args.lang, "title": args.title, "storageKey": storage_key, "target": args.target, "mode": args.mode, "strings": strings, "prs": prs}
     if previous is not None:
         config["previous"] = previous
     here = args.graph.resolve().parent
@@ -502,7 +514,7 @@ def main() -> int:
             "graph": manifest.stored(here, args.graph), "diffs": manifest.stored(here, args.diffs),
             "narrative": manifest.stored(here, args.narrative), "title": args.title, "lang": args.lang,
             "strings": manifest.stored(here, args.strings), "storageKey": storage_key, "target": args.target,
-            "spotCheck": args.spot_check, "screens": manifest.stored(here, args.screens),
+            "mode": args.mode, "spotCheck": args.spot_check, "screens": manifest.stored(here, args.screens),
             "template": None if args.template.resolve() == DEFAULT_TEMPLATE else manifest.stored(here, args.template),
             "out": manifest.stored(here, args.out), "previous": manifest.stored(here, args.previous),
         })

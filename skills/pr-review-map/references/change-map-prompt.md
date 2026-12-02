@@ -22,6 +22,7 @@ Diff range: <base...tip | merge-base..tip>   (read it with `git diff <range>`, `
 Tip SHA: <sha>
 Earlier PRs in the stack (do not describe their files; mention where this PR calls into them): <keys and one-line purpose, or "none">
 Report language: <language of the final report, e.g. Polish>
+Mode: <self | review>   (self: your own change, decisions are open for the owner; review: a colleague's, decisions are the author's choices)
 
 Write the map to <scratch dir>/pr-<key>.md with exactly these sections:
 
@@ -58,13 +59,18 @@ Write the map to <scratch dir>/pr-<key>.md with exactly these sections:
    with the file that defines and the file that reads each.
 8. Tests: each test file, what it covers, notable gaps.
 9. Decisions and look-closely pointers. Two lists:
-   - Decisions only the owner can make: a product, risk, or rollout trade-off (a default
+   - Decisions (`self` mode, your own change: only the owner can make them): a product, risk, or rollout trade-off (a default
      that changes, a behaviour users will notice that is arguably wrong, a step after the
      merge that costs something). "Is this code correct?" is not a decision. For each: the
      question in one sentence; a recommendation only if the diff or the code you read
      supports it, with that evidence (`path:start-end` or the fact), else "no
      recommendation: <what is missing>"; the alternatives with their consequence, one line
      each; the code links. Do not invent a recommendation.
+   - In `review` mode the Decisions list holds choices the author made, not open questions: for each, the
+     question the author faced in one sentence; what the author chose, with the evidence (the PR description, a commit
+     message, or the code at `path:start-end`; "the PR does not say why" when it does not); the alternatives with their
+     consequence, one line each; whether the evidence supports the choice, or what is missing; the code links. Keep
+     only choices a reviewer could reasonably disagree with.
    - Look closely: where a bug could hide or a contract must be checked, ranked high /
      medium / low, at most three, each one line with `path:start-end` (relative to the
      repository root); what you list as a risk in item 13 is not repeated here. Include unrelated changes (lockfile churn, drive-by refactors) and
@@ -126,7 +132,8 @@ Rules:
   decision linking to its full entry. For a small change there is one map (or you read the
   diff yourself) and the brief is all the narrative besides "Before merging".
 - "Before merging": "Decisions for you" from the decision lists (keep only what the owner
-  alone decides, and only recommendations the evidence supports), "Look closely" under the
+  alone decides, and only recommendations the evidence supports); in `review` mode "Author's choices" from the
+  choice lists (the author's option marked `data-chosen`), "Look closely" under the
   owning PR's bullets from the pointer lists (at most three per PR, drop the rest), the
   verification table from the surfaces and from what you ran or read
   yourself, with the SHA. Re-check any claim you put in the report against the code

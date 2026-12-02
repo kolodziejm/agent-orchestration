@@ -22,6 +22,7 @@ import html
 import json
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -1007,6 +1008,22 @@ BRIEF_NARRATIVE = """<header><h1>Brief sample</h1><p class="sub">Four PRs.</p></
 </section>
 <footer>As of today.</footer>
 """
+# The same brief for a colleague's change (assemble.py --mode review): the cards of "Before merging" are the author's choices, the
+# author's option marked data-chosen (dec-2 with an empty value, so the viewer takes the label from the text).
+REVIEW_DECISIONS = """<h3>Author's choices</h3>
+  <ol class="decisions"><li id="dec-1"><span class="who tag c-B">B</span><p class="q">Ship the 404 for an unknown clinic now, or behind a flag?</p>
+    <p class="rec" data-chosen="Behind a flag"><strong>Author chose:</strong> behind a flag; the 404 path stays untested.</p>
+    <ul class="alts"><li>Now: callers see the 404 at once.</li></ul>
+    <p class="refs"><code>src/api/items.ts:3-6</code> <code>src/api/items.test.ts:1-2</code></p></li>
+    <li id="dec-2"><span class="who tag c-B">B</span><p class="q">Keep the 3 s timeout?</p>
+    <p class="rec" data-chosen><strong>Author chose:</strong> keep 3 s</p>
+    <ul class="alts"><li>6 s: the page waits longer.</li></ul></li>
+    <li id="dec-3"><span class="who tag c-C">C</span><p class="q">Rename the route?</p>
+    <p class="rec" data-chosen="Keep the name"><strong>Author chose:</strong> keep the name.</p></li></ol>"""
+REVIEW_NARRATIVE = re.sub(r'<h3>Decisions for you</h3>\s*<ol class="decisions">.*?</ol>', lambda _: REVIEW_DECISIONS, BRIEF_NARRATIVE, flags=re.DOTALL).replace(
+    "Brief sample", "Review sample")
+assert "data-chosen" in REVIEW_NARRATIVE
+
 SMALL_NARRATIVE = """<header><h1>Small change</h1></header>
 <section id="brief" data-toc="Brief"><h2>Brief</h2><ul class="brief-users"><li>Items are listed sorted by name.</li></ul>
   <h3>Risks</h3><ol class="brief-risks"><li class="sev-m"><span class="sev">Medium</span> <span class="who tag c-S">S</span> Sorting is case-sensitive <code>src/sort.ts:2-3</code></li></ol></section>
@@ -1078,7 +1095,20 @@ def brief(d: Path) -> dict:
         "A:src/util/format.ts": {"attention": "pattern"}, "B:src/api/routes.ts": {"attention": "pattern"}}}), encoding="utf-8")
     spot = page(spot_dir, repo, [("A", "main...feat/a", "A #1"), ("B", "feat/a...feat/b", "B #2"), ("C", "feat/b...feat/c", "C #3")], "Spot sample",
                 overlay=overlay, narrative=BRIEF_NARRATIVE)
-    return {"page": str(large), "small": str(small), "spot": str(spot)}
+    review_dir = d / "review-mode"
+    review_dir.mkdir()
+    (review_dir / "narrative.html").write_text(REVIEW_NARRATIVE, encoding="utf-8")
+    assemble(d / "graphs.json", d / "diffs.json", review_dir / "narrative.html", "Review sample", review_dir / "review.html",
+             extra=("--mode", "review", "--spot-check", "0"))
+    (review_dir / "no-mode").mkdir()
+    page_text = (d / "review.html").read_text(encoding="utf-8")
+    assert '"mode":"self"' in page_text  # a page built before modes has no mode: the viewer reads it as self
+    (review_dir / "no-mode" / "review.html").write_text(page_text.replace('"mode":"self",', ""), encoding="utf-8")
+    (review_dir / "spot").mkdir()
+    (review_dir / "spot" / "narrative.html").write_text(REVIEW_NARRATIVE, encoding="utf-8")
+    assemble(spot_dir / "graphs.json", spot_dir / "diffs.json", review_dir / "spot" / "narrative.html", "Review sample", review_dir / "spot" / "review.html",
+             extra=("--mode", "review"))
+    return {"page": str(large), "small": str(small), "spot": str(spot), "review": str(review_dir / "review.html")}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
