@@ -3,7 +3,8 @@
 // text (an allow-list keeps <code> and https links in notes); a page whose diffs.json predates fingerprints stores and
 // clears nothing by them; an older page of the same report never clears marks made on a newer one; a page rebuilt by
 // hand (no refresh.py) counts its generation up and clears only marks on changed files; another history with the same
-// storage key keeps marks it cannot order.
+// storage key keeps marks it cannot order. The same for a colleague's PR context: a thread's text, a check's name and link, and the
+// copied GitHub JSON.
 const fs = require('fs');
 const path = require('path');
 const { sleep } = require('./lib');
@@ -61,6 +62,54 @@ module.exports = {
       const st2 = await B.ev(`({done:document.querySelectorAll('#g-order li.g-row.done').length,badges:[].map.call(document.querySelectorAll('.g-cb'),function(b){return b.textContent;}),banner:document.getElementById('g-chg').innerText})`);
       t.check(`${th} no fingerprints with a previous version: marks kept, no file flagged changed`, st2.done === 2 && !st2.badges.includes('changed') && /0 changed/.test(st2.banner), st2);
       t.noErrors(`${th} no fingerprints: no page errors`);
+    }
+
+    /* 2b. The words of a PR (claims quoting its description, a plan's items, a risk) are data: text, no chip for a state that is markup,
+       and a copied PR description or review with no raw tag. */
+    const COPY = (id) => `(function(){window.__copied=null;navigator.clipboard.writeText=function(t){window.__copied=t;return Promise.resolve();};document.getElementById(${JSON.stringify(id)}).click();
+      return new Promise(function(r){var n=0;(function w(){if(window.__copied!==null||++n>20)r(window.__copied);else setTimeout(w,50);})();});})()`;
+    for (const dark of [false, true]) {
+      const th = dark ? 'dark' : 'light';
+      await t.fresh(t.url(SEC, 'claims-xss.html'), { dark, steps: false });
+      await B.ev(`document.querySelector('#claims button.g-ref').click()`); await sleep(200);
+      const cl = await B.ev(`(function(){var l=document.querySelectorAll('#claims ul.claims>li');return {pwn:window.__pwn||null,imgs:document.querySelectorAll('img').length,chips:[].map.call(l,function(x){return x.querySelectorAll('.cl-chip').length;}),
+        text:l[0].textContent,bad:l[1].textContent,attr:l[1].getAttribute('data-claim').slice(0,8),user:document.querySelector('.brief-users li').textContent.slice(0,8),risk:document.getElementById('risk-1').textContent.indexOf('<img src=x')>=0};})()`);
+      t.check(`${th} claims: a quoted description stays text (no element, nothing runs), and only a known state gets a chip`, cl.pwn === null && cl.imgs === 0 && cl.chips.join() === '1,0' && /^partly"<img src=x onerror=/.test(cl.text) && cl.attr === '<img src' && cl.risk, cl);
+      const rv = await B.ev(COPY('vd-copy'));
+      t.check(`${th} claims: Copy review lists the claim as text`, !!rv && rv.includes('## Claims not met (1)\n\n- **partly** · "<img src=x onerror=') && !(await B.ev('window.__pwn')), rv);
+      await t.fresh(t.url(SEC, 'intent-xss.html'), { dark, steps: false });
+      const pr = await B.ev(COPY('vd-pr'));
+      t.check(`${th} intent: the copied PR description escapes markup from the brief, in the summary, the risks, and the notes (a path stays in its code span)`, !!pr && pr.includes('- &lt;img src=x onerror="window.__pwn=(window.__pwn||[]).concat({})">') && /1\. \*\*High\*\* — &lt;img/.test(pr) && !/<[a-z\/!]/i.test(pr.replace(/`[^`\n]*`/g, '')), pr);
+      const fb = await B.ev(COPY('vd-copy'));
+      t.check(`${th} intent: the fix brief carries the item as text, and nothing ran`, !!fb && fb.includes('## Not asked for (1)') && !(await B.ev('window.__pwn')) && (await B.ev(`document.querySelectorAll('img').length`)) === 0, fb);
+      t.noErrors(`${th} claims and intent: no page errors`);
+    }
+
+    /* 2c. A colleague's PR context is data too: a thread's author and comments, a check's name, workflow, and link are text; only an
+       https address becomes a link; the copied JSON carries them as strings. */
+    for (const dark of [false, true]) {
+      const th = dark ? 'dark' : 'light';
+      await t.fresh(t.url(SEC, 'context-xss.html'), { dark });
+      await sleep(200);
+      await B.ev(`[].find.call(document.querySelectorAll('#g-order li.g-row'),function(li){return /svc/.test(li.textContent);}).querySelector('.nm').click()`); await sleep(300);
+      const trd = await B.ev(`(function(){var d=document.querySelector('#dv-files details.th');if(!d)return null;d.querySelector('summary').click();
+        return {rows:document.querySelectorAll('#dv-files tr.th-row').length,who:d.querySelector('summary strong').textContent,first:d.querySelector('.th-first').textContent,body:d.querySelector('.th-b').textContent,
+          head:d.querySelector('.th-h').textContent,links:[].map.call(d.querySelectorAll('a'),function(a){return a.getAttribute('href');}),imgs:document.querySelectorAll('img').length,
+          pwn:window.__pwn||null,chip:(document.querySelector('#dv-files .th-chip')||{}).textContent,row:(T.row(T.id('src/svc.ts'))||document.createElement('i')).querySelector('.g-th')!==null};})()`);
+      t.check(`${th} thread: the author, the comments, and the date are text (no element, nothing runs), an unsafe link is not a link and an https one is`, !!trd && trd.rows === 1 && /^<img src=x onerror=/.test(trd.who) && /^<img src=x onerror=/.test(trd.first)
+        && /^<img src=x onerror=.*\n<script>window\.__pwn=\['thread'\]<\/script>$/.test(trd.body) && trd.links.join() === 'https://example.com/c1' && trd.pwn === null && trd.chip === '💬 1' && trd.row, trd);
+      const ci = await B.ev(`(function(){var b=document.getElementById('ci');return b?{html:b.innerHTML,text:b.textContent,links:[].map.call(b.querySelectorAll('a'),function(a){return a.getAttribute('href');}),imgs:b.querySelectorAll('img,script').length,
+        items:[].map.call(b.querySelectorAll('li'),function(l){return l.className;}),section:!!b.closest('#ci-section'),pwn:window.__pwn||null}:null;})()`);
+      t.check(`${th} CI: a check name and workflow that are markup stay text, a javascript: or http: address is no link, and only the failed and pending checks are listed`, !!ci && ci.imgs === 0 && ci.links.length === 0
+        && ci.text.includes('<img src=x onerror=') && ci.items.join() === 'ci-failed,ci-pending' && !/javascript|http:\/\//.test(ci.html) && ci.section && ci.pwn === null, ci);
+      await B.ev(`document.querySelector('#risk-1 .vd-b[data-vd="fix"]').click()`);
+      await B.ev(`(function(){T.cell('src/svc.ts','new',1).click();document.querySelector('#dv-files [data-nt=add]').click();T.save(document.querySelector('#dv-files .nt-ed'),'issue',${JSON.stringify('<img src=x onerror="window.__pwn=1"> note')});})()`); await sleep(150);
+      const gh = await B.ev(`(function(){window.__copied=null;navigator.clipboard.writeText=function(t){window.__copied=t;return Promise.resolve();};document.getElementById('vd-gh').click();
+        return new Promise(function(r){var n=0;(function w(){if(window.__copied!==null||++n>20)r(window.__copied);else setTimeout(w,50);})();});})()`);
+      let js = null; try { js = JSON.parse(gh); } catch (e) { /* reported below */ }
+      t.check(`${th} Copy for GitHub: markup in the risk and in a note travels as JSON strings (the body, a comment's text) and nothing runs`, !!js && js.event === 'REQUEST_CHANGES' && js.comments.length === 1 && js.comments[0].body === '**Issue**: <img src=x onerror="window.__pwn=1"> note'
+        && js.body.includes('<img src=x onerror=') && (await B.ev('window.__pwn||null')) === null && (await B.ev(`document.querySelectorAll('img').length`)) === 0, gh);
+      t.noErrors(`${th} context: no page errors`);
     }
 
     /* 3. Older page: build v1, keep a copy, refresh to v2, then go back and forth. */

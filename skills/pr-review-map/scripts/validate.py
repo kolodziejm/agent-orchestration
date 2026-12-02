@@ -43,6 +43,13 @@ Checks, each an error unless noted:
     review-config "generation", when present, an integer from 0 to 2**31
   * review-config "mode", when present, `self` or `review`; in review mode a decision card (`li#dec-N`) without a
     `data-chosen` element is a warning
+  * review-config "contexts" (assemble.py --context), when present: {KEY: {"tip", "url", "number", "threads": [...]}} for PRs of the graph,
+    each thread with a string id and path, boolean isResolved and isOutdated, an integer or null line, a side of LEFT, RIGHT, or "",
+    and comments that are objects with string text; review-config "sinceReview" (refresh.py), when present:
+    {KEY: {"sha": str, "commits": n, "files": [path]}}; a review page with contexts that still has a hand-written verification
+    table (`table.verif`) is a warning, since the generated CI block replaces it
+  * the brief's claims (`ul.claims > li[data-claim]`): `data-claim` is `verified`, `partly`, or `missing`; claims on a
+    `self` page, or an `ul.extras` / `ul.missing` list on a `review` page, are warnings (references/narrative.md)
 Python 3 standard library plus node on PATH (skip node only where it is missing).
 """
 
@@ -91,6 +98,7 @@ def reject_constant(name: str) -> None:
 LATE = {"docs", "config", "i18n"}
 OVERVIEW_CORE = 40  # build_graph.py and the viewer: above this many core nodes the map opens on its overview of areas
 SHORT_SHA = re.compile(r"[0-9a-f]{7,40}")
+CLAIMS = ("verified", "partly", "missing")  # the states of a claim of the PR description in the brief (`li[data-claim]`)
 RESOLUTIONS = ("merged", "picked")  # build_graph.py: how a merge resolved a node's files
 
 
@@ -141,6 +149,37 @@ def cluster_problems(pr: dict) -> tuple[list[str], list[str]]:
 
 DATA_URI = re.compile(r"data:(image/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/]*={0,2})")
 MIME_KIND = {"image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp"}
+
+
+def since_ok(value) -> bool:
+    """review-config `sinceReview`: {KEY: {"sha": str, "commits": int, "files": [str]}}."""
+    return isinstance(value, dict) and all(
+        isinstance(key, str) and isinstance(v, dict) and isinstance(v.get("sha"), str) and isinstance(v.get("commits"), int) and not isinstance(v.get("commits"), bool)
+        and isinstance(v.get("files"), list) and all(isinstance(f, str) for f in v["files"]) for key, v in value.items())
+
+
+def context_problems(contexts, graph) -> list[str]:
+    """Errors in review-config `contexts` ({KEY: {tip, url, number, threads}}); PR keys are checked against the graph when there is one."""
+    if not isinstance(contexts, dict):
+        return ['review-config "contexts" must be an object {KEY: {"tip", "url", "number", "threads"}}']
+    keys = {pr.get("key") for pr in graph.get("prs", [])} | {p.get("key") for p in graph.get("parents") or []} if isinstance(graph, dict) else None
+    errors = []
+    for key, entry in contexts.items():
+        where = f'contexts "{key}"'
+        if keys is not None and key not in keys:
+            errors.append(f"{where}: not a PR of the graph")
+        if not isinstance(entry, dict) or not isinstance(entry.get("tip"), str) or not isinstance(entry.get("url"), str) or not isinstance(entry.get("threads"), list):
+            errors.append(f'{where}: must be {{"tip": str, "url": str, "number": n, "threads": [...]}}')
+            continue
+        for index, thread in enumerate(entry["threads"]):
+            line = thread.get("line") if isinstance(thread, dict) else None
+            good = (isinstance(thread, dict) and isinstance(thread.get("id"), str) and isinstance(thread.get("path"), str)
+                    and isinstance(thread.get("isResolved"), bool) and isinstance(thread.get("isOutdated"), bool)
+                    and (line is None or isinstance(line, int) and not isinstance(line, bool)) and thread.get("side", "") in ("LEFT", "RIGHT", "")
+                    and isinstance(thread.get("comments"), list) and all(isinstance(c, dict) and isinstance(c.get("body", ""), str) for c in thread["comments"]))
+            if not good:
+                errors.append(f"{where}: thread {index} is not {{id, path, isResolved, isOutdated, line, side, comments: [{{author, body, url, createdAt}}]}}")
+    return errors
 
 
 def screens_problems(block, graph) -> tuple[list[str], list[str]]:
@@ -349,6 +388,20 @@ def main() -> int:
                 found = re.search(r'\bid="(dec-[^"]*)"', card)
                 warnings.append(f"review mode: decision card {found.group(1) if found else 'dec-?'} has no data-chosen "
                                 "(the author's option, shown on the card and in the copied review; references/narrative.md)")
+    if isinstance(config, dict) and "contexts" in config:
+        problems = context_problems(config["contexts"], graph)
+        errors.extend(problems)
+        if not problems and mode == "review" and config["contexts"] and re.search(r'<table\b[^>]*\bclass="[^"]*\bverif\b', markup):
+            warnings.append("review mode with a PR context: the generated CI block replaces the hand-written verification table (references/narrative.md)")
+    if isinstance(config, dict) and "sinceReview" in config and not since_ok(config["sinceReview"]):
+        errors.append('review-config "sinceReview" must be {KEY: {"sha": str, "commits": n, "files": [path]}}')
+    for value in re.findall(r'\bdata-claim="([^"]*)"', markup):
+        if value not in CLAIMS:
+            errors.append(f'data-claim="{value}" must be one of {", ".join(CLAIMS)}')
+    if mode == "self" and re.search(r'\bdata-claim=|<ul\b[^>]*\bclass="[^"]*\bclaims\b', markup):
+        warnings.append("self mode: claims (ul.claims, data-claim) belong to a review page; a self page lists ul.extras and ul.missing from its intent")
+    if mode == "review" and re.search(r'<ul\b[^>]*\bclass="[^"]*\b(?:extras|missing)\b', markup):
+        warnings.append("review mode: ul.extras and ul.missing belong to a self page; a review page lists ul.claims from the PR description")
 
     size = len(page.encode("utf-8"))
     print(f"{args.page}: {size // 1024} KB, {len(blocks)} inline scripts checked")

@@ -345,7 +345,23 @@ Nothing in this repository rewrites those files for you.
   modes (`--mode self|review`, default `self`): for your own change the decisions are
   yours to pick and the page ends in "Ready for review" with "Copy fix brief"; for a
   colleague's change they are the author's choices to agree or disagree with, and it
-  ends in Approve, Comment, or Request changes with "Copy review";
+  ends in Approve, Comment, or Request changes with "Copy review". Each mode reads
+  the change's own words: `pr_context.py` (read-only `gh`) fetches a colleague's PR
+  title, description, and linked issues, and the brief lists their claims as
+  verified, partly, or missing against the code; for your own change the brief lists
+  what the plan or ask did not call for and what it called for that is missing. In
+  `self`, "Copy PR description" turns the brief into a PR body (summary, contract
+  changes, risks, decisions, what was not tested, where to start, verification). In
+  `review`, `pr_context.py --pr N` also reads the head commit's CI checks and the review
+  threads already on the PR, and `assemble.py --context KEY=PATH` turns them into a
+  generated CI block (passed / failed / pending, the failing checks linked) and
+  unresolved threads under their lines in the diff (resolved and outdated ones counted,
+  not drawn); `refresh.py` fetches them again. "Copy for GitHub" copies the review as
+  JSON (the event from the gate, the body, a comment per line note), and
+  `post_review.py` posts it with `gh` only after a `--dry-run` the user has seen and
+  confirmed, refuses when the PR head has moved, and on a later run edits changed
+  comments and posts only new ones; after a posted review the next refresh says what
+  changed since it and badges those files;
   `chunks.py` splits a pull request too large for one map into parts cut from its
   commits, shown as tabs grouped under it with each shared file's whole-PR diff a
   toggle away; `refresh.py` rebuilds it after the branches move, flagging changed

@@ -647,6 +647,42 @@ li[data-vd="disagree"] .vd-ch{color:var(--risk-fg)}
 .pg-state.request{color:var(--risk-fg)}
 .pg-state .nt-b.lnk{padding:0 2px;font-size:inherit;color:inherit;text-decoration:underline}
 .vd-prog .nt-b#vd-copy{margin-left:auto}
+.vd-prog .nt-b#vd-pr,.vd-prog .nt-b[id^="vd-gh"]{margin-left:-6px}
+/* The brief's claims (review: ul.claims, one chip per state), what the plan did not ask for and what it asks that is missing (self) */
+section#claims h3,section#intent h3{margin:14px 0 6px}
+ul.claims,ul.extras,ul.missing{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+ul.claims>li,ul.extras>li,ul.missing>li{max-width:none;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--cl,var(--muted));border-radius:8px;padding:6px 12px;font-size:15px}
+ul.extras>li{--cl:var(--warn-fg)}
+ul.missing>li{--cl:var(--risk-fg)}
+ul.claims>li[data-claim="verified"]{--cl:var(--ok-fg)}
+ul.claims>li[data-claim="partly"]{--cl:var(--warn-fg)}
+ul.claims>li[data-claim="missing"]{--cl:var(--risk-fg)}
+.cl-chip{display:inline-block;margin-right:8px;padding:0 8px;border-radius:999px;border:1px solid var(--cl,var(--line));font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cl,var(--muted))}
+.cl-chip.cl-verified{background:var(--ok-bg)}
+.cl-chip.cl-partly{background:var(--warn-bg)}
+.cl-chip.cl-missing{background:var(--risk-bg)}
+/* CI of the head commit (review mode, assemble.py --context): one entry per PR in Before merging. Review threads already on GitHub: a row under their line, collapsed to author and first line. */
+.ci{display:grid;gap:8px;margin:6px 0}
+.ci-pr{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--cl,var(--muted));border-radius:8px;padding:8px 12px}
+.ci-pr[data-state="passed"]{--cl:var(--ok-fg)} .ci-pr[data-state="failed"]{--cl:var(--risk-fg)} .ci-pr[data-state="pending"]{--cl:var(--warn-fg)}
+.ci-sum{margin:0;max-width:none;font-size:15px}
+.ci-n{font-weight:700}
+.ci-n.ci-passed{color:var(--ok-fg)} .ci-n.ci-failed{color:var(--risk-fg)} .ci-n.ci-pending{color:var(--warn-fg)}
+.ci-list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+.ci-list>li{max-width:none;font-size:14px;overflow-wrap:anywhere}
+.ci-st{display:inline-block;margin-right:6px;padding:0 8px;border-radius:999px;border:1px solid currentColor;font-size:12px;font-weight:700}
+li.ci-failed .ci-st{color:var(--risk-fg);background:var(--risk-bg)} li.ci-pending .ci-st{color:var(--warn-fg);background:var(--warn-bg)}
+.ci-wf{color:var(--muted);font-size:13px}
+table.dt tr.th-row td{white-space:normal;word-break:normal;font-family:var(--f-body);font-size:13px;line-height:1.45;padding:4px 10px;background:var(--soft);border-block:1px solid var(--line)}
+details.th{margin:0;border:0;background:none;max-width:760px}
+details.th>summary{cursor:pointer;display:flex;gap:6px;align-items:baseline;overflow:hidden}
+details.th>summary .th-first{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+details.th .th-c{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--line)}
+details.th .th-h{font-size:12px;color:var(--muted)}
+details.th .th-b{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-width:none}
+.g-th,.th-chip{font-size:11px;font-weight:700;line-height:1.45;padding:0 6px;border-radius:999px;white-space:nowrap;border:1px solid var(--dep);color:var(--dep);background:var(--surface)}
+.th-hid{font-size:12px;color:var(--muted);margin-left:4px}
+.g-cb.since{color:var(--accent-ink);background:var(--surface)}
 .b-spotnote{margin:2px 0 6px;font-size:14px;color:var(--muted);max-width:none}
 .b-spot .b-list>li .vd{margin-left:6px}
 .b-spotwarn{margin:8px 0}
@@ -1485,12 +1521,65 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   function focusCell(td,keep){if(!td)return;rove(td);td.focus(keep?{preventScroll:true}:undefined);}
   function decorate(V){V.t=V.body.querySelector('table.dt');paintFile(V);if(!V.t)return;var first=V.t.querySelector('td.ln[data-l]');if(first)first.tabIndex=0;paint(V);if(ovOn)ovBand(V);}
   function paintAll(){Object.keys(VIEW).forEach(function(p){paintFile(VIEW[p]);paint(VIEW[p]);});paintPr();}
+  /* Review threads already on GitHub (review mode; CFG.contexts[KEY].threads from `pr_context.py`, via assemble.py --context). The
+     unresolved, not outdated ones show under their line in the diff (side-aware: LEFT is the old side, RIGHT the new one), collapsed
+     to the author and the first line of the first comment, expandable; resolved and outdated ones are only counted. A file row and the
+     diff header show the count. All text goes in through textContent, and a link only when it is https:. Threads are read-only. */
+  var CTX=CFG.contexts&&typeof CFG.contexts==='object'?CFG.contexts:{},thOpen=Object.create(null),thMemo=Object.create(null);
+  /* The context a PR (or a part of a split PR) belongs to: its own key, else its parent's. */
+  function ctxKey(pr){var c=PARTOF[pr];return own(CTX,pr)?pr:c&&own(CTX,c.of)?c.of:null;}
+  /* {open: threads to show, hidden: how many are resolved or outdated} of one file of a PR. */
+  function threadsOf(pr,path){
+    var k=ctxKey(pr),id=pr+'\n'+path;if(!k)return {open:[],hidden:0};
+    if(thMemo[id])return thMemo[id];
+    var out={open:[],hidden:0},list=own(CTX,k).threads;
+    (Array.isArray(list)?list:[]).forEach(function(t){
+      if(!t||typeof t!=='object'||t.path!==path||!Array.isArray(t.comments)||!t.comments.length)return;
+      if(t.isResolved===true||t.isOutdated===true||!(Number.isInteger(t.line)&&t.line>0))out.hidden++;else out.open.push(t);
+    });
+    return (thMemo[id]=out);
+  }
+  /* The threads of a graph node: the sum over its files. */
+  function nodeThreads(id){var o={open:0,hidden:0};(own(DIFFS,id)||[]).forEach(function(f){var t=threadsOf(all[id].pr,f.path);o.open+=t.open.length;o.hidden+=t.hidden;});return o;}
+  function thTitle(open,hidden){return (open?fmt(plw(S.thChipTitle,open),{n:open}):'')+(open&&hidden?'. ':'')+(hidden?fmt(S.thHiddenTitle,{n:hidden}):'');}
+  function thChip(open,hidden,cls){
+    var c=document.createElement('span');c.className=cls;c.textContent=fmt(S.thChip,{n:open});c.title=thTitle(open,hidden);c.setAttribute('role','img');c.setAttribute('aria-label',c.title);return c;
+  }
+  function firstLine(t){var l=String(t||'').split('\n').map(function(x){return x.trim();}).filter(function(x){return x;})[0]||'';return l.length>140?l.slice(0,140)+'…':l;}
+  function threadEl(x){
+    var d=document.createElement('details'),sm=document.createElement('summary'),first=x.comments[0],who=(first&&first.author)||S.thNoAuthor;
+    d.className='th';d.dataset.th=String(x.id);
+    var name=document.createElement('strong'),tx=document.createElement('span'),n=x.comments.length;
+    name.textContent=who;tx.className='th-first';tx.textContent=firstLine(first&&first.body)+(n>1?' (+'+(n-1)+')':'');
+    sm.setAttribute('aria-label',fmt(S.thLabel,{author:who}));sm.append(name,tx);d.appendChild(sm);
+    x.comments.forEach(function(c){
+      var box=document.createElement('div'),h=document.createElement('div'),b=document.createElement('p');
+      box.className='th-c';h.className='th-h';b.className='th-b';
+      h.textContent=(c.author||S.thNoAuthor)+(c.createdAt?' · '+String(c.createdAt).slice(0,10):'');b.textContent=String(c.body||'');
+      box.append(h,b);
+      if(typeof c.url==='string'&&/^https:\/\/[^\s"'<>]+$/i.test(c.url)){var a=document.createElement('a');a.href=c.url;a.rel='noopener noreferrer';a.target='_blank';a.textContent=S.thLink;box.appendChild(a);}
+      d.appendChild(box);
+    });
+    d.open=!!thOpen[x.id];d.addEventListener('toggle',function(){if(d.open)thOpen[x.id]=1;else delete thOpen[x.id];});
+    return d;
+  }
+  /* The open threads of the file under their line (several on one line stay in order); a line the diff does not show has no row. */
+  function paintThreads(V){
+    var t=V.t;if(!t)return;
+    [].forEach.call(t.querySelectorAll('tr.th-row'),function(r){r.parentNode.removeChild(r);});
+    threadsOf(V.pr,V.f.path).open.forEach(function(x){
+      var td=cellFor(V,x.side==='LEFT'?'old':'new',x.line);if(!td)return;
+      var at=td.parentNode,tr=document.createElement('tr'),c=document.createElement('td');
+      while(at.nextElementSibling&&at.nextElementSibling.classList.contains('th-row'))at=at.nextElementSibling;
+      tr.className='th-row';c.colSpan=t.classList.contains('sbs')?4:3;c.appendChild(threadEl(x));tr.appendChild(c);at.parentNode.insertBefore(tr,at.nextSibling);
+    });
+  }
   function paint(V){
     var t=V.t;if(!t)return;
     [].forEach.call(t.querySelectorAll('tr.nt-bar'),function(r){r.parentNode.removeChild(r);});
     [].forEach.call(t.querySelectorAll('td.ls'),function(c){c.classList.remove('ls');});
     [].forEach.call(t.querySelectorAll('td.nk'),function(c){c.classList.remove('nk','k-issue','k-question','k-suggestion','k-ok');c.removeAttribute('title');c.removeAttribute('data-nk');});
-    syncReanchor();
+    syncReanchor();paintThreads(V);
     var s=onView(LS,V)?LS:null,mine=notes.filter(function(n){return n.scope==='line'&&onView(n,V)&&live(n);}),end=null;
     if(!s&&!mine.length)return;
     [].forEach.call(t.querySelectorAll('td.ln[data-l]'),function(td){
@@ -1506,6 +1595,11 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     var slot=V.det.querySelector('.nt-fk-slot'),mine=notes.filter(function(n){return n.scope==='file'&&onView(n,V)&&!n.dismissed;});
     slot.textContent='';
     if(mine.length){var k=topKind(mine),c=kindChip(k,KIND[k].i+' '+mine.length);c.title=mine.map(function(x){return KIND[x.kind].l+': '+x.text;}).join('\n\n');slot.appendChild(c);}
+    var th=threadsOf(V.pr,V.f.path);
+    if(th.open.length||th.hidden){
+      slot.appendChild(thChip(th.open.length,th.hidden,'th-chip'));
+      if(th.hidden){var hd=document.createElement('span');hd.className='th-hid';hd.textContent=fmt(S.thHidden,{n:th.hidden});slot.appendChild(hd);}
+    }
     var old=V.body.querySelector('.nt-fed');if(old)old.parentNode.removeChild(old);
     if(!onView(FS,V)||!V.body.dataset.f)return;
     var box=document.createElement('div'),loc=V.f.path+' · '+S.scopeFile;box.className='nt-fed';
@@ -1847,13 +1941,13 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     else if(s.st==='stale')t=S.notesMdStale;else if(s.st==='gone')t=S.notesMdGone;
     return (t?' · '+t:'')+(n.dismissed?' · '+S.notesMdDismissed:'');
   }
-  function notesMarkdown(list){
+  function notesMarkdown(list,plain){
     var title=CFG.title||document.title||'',keys=[],cnt={},no=0;
     list.forEach(function(n){if(keys.indexOf(n.pr)<0)keys.push(n.pr);cnt[n.kind]=(cnt[n.kind]||0)+1;});
     var counts=KINDS.filter(function(k){return cnt[k];}).map(function(k){return KIND[k].l+' '+cnt[k];}).join(', ');
     var out=['# '+S.notesTitle+(title?': '+title:''),'',fmt(S.notesMdIntro,{n:list.length,counts:counts})];
-    if(filtered())out.push('',fmt(S.notesMdFiltered,{kinds:KINDS.filter(function(k){return kf[k];}).map(function(k){return KIND[k].l;}).join(', ')}));
-    if(sf)out.push('',sf==='changed'?S.notesMdFilteredChanged:S.notesMdFilteredDismissed);
+    if(!plain&&filtered())out.push('',fmt(S.notesMdFiltered,{kinds:KINDS.filter(function(k){return kf[k];}).map(function(k){return KIND[k].l;}).join(', ')}));
+    if(!plain&&sf)out.push('',sf==='changed'?S.notesMdFilteredChanged:S.notesMdFilteredDismissed);
     if(list.some(function(n){return stateOf(n).st!=='ok';}))out.push('',S.notesMdStatus);
     out.push('',S.notesMdKinds,'');
     KINDS.forEach(function(k){out.push('- **'+KIND[k].l+'**: '+KIND[k].a+'.');});
@@ -1969,6 +2063,20 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     });
     Object.keys(PREV.files).forEach(function(k){if(!PR[k])Object.keys(PREV.files[k]||{}).sort().forEach(function(path){REMOVED.push({pr:k,path:path});});});
     CHGN.removed=REMOVED.length;
+  }
+  /* Since your last posted review (review mode; CFG.sinceReview, written by refresh.py from posted-<key>.json: {KEY: {sha, commits,
+     files}}): the banner says how many commits and files came since, and the rows of those files carry a "since review" badge. */
+  var SINCE=CFG.sinceReview&&typeof CFG.sinceReview==='object'?CFG.sinceReview:null;
+  function sinceKey(pr){var c=PARTOF[pr];return own(SINCE,pr)?pr:c&&own(SINCE,c.of)?c.of:null;}
+  function sinceNode(id){
+    var n=all[id],k=SINCE&&n?sinceKey(n.pr):null,e=k?own(SINCE,k):null;
+    return !!e&&Array.isArray(e.files)&&(own(DIFFS,id)||[]).some(function(f){return e.files.indexOf(f.path)>=0;});
+  }
+  function sinceLines(){
+    return Object.keys(SINCE||{}).filter(function(k){var e=SINCE[k];return e&&typeof e==='object'&&Array.isArray(e.files)&&(PR[k]||PARENTS[k]);}).map(function(k){
+      var e=SINCE[k],c=+e.commits||0,m=e.files.length,t=fmt(S.sinceBanner,{sha:String(e.sha).slice(0,12),commits:fmt(plw(S.sinceCommits,c),{n:c}),files:fmt(plw(S.sinceFiles,m),{n:m})});
+      return Object.keys(SINCE).length>1?prName(k)+': '+t:t;
+    });
   }
   /* A node's fingerprint: its files' fps ("path=fp", sorted), null when a file has none (unknown). A read mark keeps
      the fingerprint and generation it is known good on ({prKey: {path: {f, g}}} under "readfp"). On load a mark is
@@ -2140,8 +2248,10 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   }
   function paintChanges(){
     var wr=Object.keys(all).filter(wasRead).sort(function(a,b){return prIdx(all[a].pr)-prIdx(all[b].pr)||all[a].order-all[b].order;}),wh=wholeRead();
-    if(!PREV&&!cleared&&!wr.length&&!wh.length&&!migrated){chgBox.hidden=true;return;}
-    var total=CHGN.new+CHGN.changed+CHGN.removed,h=[];chgBox.hidden=false;chgBox.className='g-chg callout '+(total||!PREV?'warn':'ok');
+    var since=sinceLines();
+    if(!PREV&&!cleared&&!wr.length&&!wh.length&&!migrated&&!since.length){chgBox.hidden=true;return;}
+    var total=CHGN.new+CHGN.changed+CHGN.removed,h=[];chgBox.hidden=false;chgBox.className='g-chg callout '+(total||(!PREV&&!since.length)?'warn':'ok');
+    since.forEach(function(t){h.push('<p class="g-since"><strong>'+esc(t)+'</strong></p>');});
     /* A page built without a previous version (by hand, not by refresh.py) still says which read marks it cleared. */
     if(PREV){
       var tips=data.prs.map(function(p){var o=own(PREV.tips,p.key)||'',t=p.tip||'';return esc(prName(p.key))+' '+(o&&o!==t?esc(o)+' → '+esc(t):esc(t||o)+' ('+esc(S.chgTipSame)+')');}).join(', ');
@@ -2483,6 +2593,10 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
         var c=kindChip(k,KIND[k].i+(ks.length>1?ks.length:''));c.classList.add('g-nk');c.setAttribute('role','img');
         c.setAttribute('aria-label',KIND[k].l+': '+ks.length);c.title=ks.map(function(x){return KIND[k].l+': '+x.text;}).join('\n\n');ix.appendChild(c);
       });
+      var tn=nodeThreads(id);
+      if(tn.open){var tc=thChip(tn.open,tn.hidden,'g-th');ix.appendChild(tc);}
+      var sn=sinceNode(id);
+      if(sn){var sb=document.createElement('span');sb.className='g-cb since';sb.textContent=S.sinceBadge;sb.title=S.sinceBadgeTitle;sb.setAttribute('role','img');sb.setAttribute('aria-label',sb.title);ix.appendChild(sb);}
       var al=alsoIn(id);
       if(al.length){var pc=document.createElement('span');pc.className='g-pc';pc.textContent='⇄'+al.map(function(x){return x.i;}).join(',');pc.title=fmt(S.chunkAlso,{list:al.map(function(x){return x.i;}).join(', ')});pc.setAttribute('role','img');pc.setAttribute('aria-label',pc.title);ix.appendChild(pc);}
       xChips(id).forEach(function(c){ix.appendChild(c);});
@@ -3647,7 +3761,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
      .who tag; a `data-side="old"` reference opens the old side) take their PR the same way. Each decision card (.decisions > li; also .risk-list > li of an older report) gets "Add as note": an issue note with the item's text, on the lines of its reference
      when it has exactly one (on the reference's file when those lines are outside the diff), else on the item's PR (the
      one its references share, else its .who tag's, else the open tab's); an item already noted is not added twice. */
-  var REF_LI='.decisions>li,.risk-list>li,.brief-risks>li,#brief table tbody tr,.b-list>li';
+  var REF_LI='.decisions>li,.risk-list>li,.brief-risks>li,#brief table tbody tr,.b-list>li,.claims>li,.extras>li,.missing>li';
   var PATHS=Object.create(null),REFS=[],REF_RE=/^(.+):(\d+)(?:\s*[-–]\s*(\d+))?$/,CONT_RE=/^:(\d+)(?:\s*[-–]\s*(\d+))?$/;
   data.prs.forEach(function(p){p.nodes.forEach(function(n){(own(DIFFS,n.id)||[]).forEach(function(f){var l=PATHS[f.path]||(PATHS[f.path]=[]);if(l.indexOf(p.key)<0)l.push(p.key);});});});
   function refPath(s){
@@ -4169,7 +4283,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   function vdSpotGroup(id){return vdGroup('spot',id,[['ok',S.spotOk,'ok'],['no',S.spotNo,'fix']]);}
   /* The item's text without its chips, code links, and controls. */
   function vdText(li){
-    var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row,.vd-ch'),function(e){e.parentNode.removeChild(e);});
+    var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip'),function(e){e.parentNode.removeChild(e);});
     return x.textContent.replace(/\(\s*\)/g,'').replace(/\s+/g,' ').trim();
   }
   function vdRefs(li){
@@ -4264,7 +4378,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     vdSet(it.vk,it.vid,v,false);return true;
   }
   /* Fix brief: Markdown for an agent or for PR comments; '' when there is nothing to say. */
-  function fixBrief(){
+  function fixBrief(only){
     var out=[],title=CFG.title||document.title||'',fix=[],qs=[],choice=[],ask=[],no=[],dis=[];
     VR.forEach(function(li){var v=vdVal('risk',li.id);if(v==='fix')fix.push(li);else if(v==='q')qs.push(li);});
     VDEC.forEach(function(d){
@@ -4288,23 +4402,141 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
       extra.forEach(function(t,i){out.push((list.length+i+1)+'. '+t);});
     }
     function bullets(list,head){if(list.length)out.push('','## '+fmt(head,{n:list.length}),'',list.map(function(x){return '- '+x;}).join('\n'));}
+    /* The brief's claims, planned-but-missing items, and extras as one bullet each: the text, then its code links. */
+    function intent(sels,tag){
+      return [].map.call(document.querySelectorAll(sels.map(function(x){return '#brief '+x;}).join(',')),function(li){
+        var t=vdText(li),refs=vdRefs(li).map(mdCode).join(', '),st=tag&&li.getAttribute('data-claim');
+        return (tag?'**'+(S['claim'+st.charAt(0).toUpperCase()+st.slice(1)])+'** · ':'')+t+(refs?' ('+refs+')':'');
+      }).filter(function(x){return x;});
+    }
     if(RV){
       risks(fix,S.fixRequestChanges,no.map(function(x){return x+' · '+S.spotNo;}));risks(qs,S.fixQuestions,ask);bullets(dis,S.fixDisagreements);
+      bullets(intent(['ul.claims>li[data-claim="partly"]','ul.claims>li[data-claim="missing"]'],true),S.fixClaimsNotMet);
     }else{
       risks(fix,S.fixNeedsFix,[]);risks(qs,S.fixQuestions,[]);bullets(choice,S.fixDecisions);bullets(ask,S.fixOpenDecisions);bullets(no,S.fixNotRoutine);
+      bullets(intent(['ul.missing>li']),S.fixPlannedMissing);bullets(intent(['ul.extras>li']),S.fixNotAsked);
     }
-    var md=out.length?['# '+MS('fixTitle')+(title?': '+title:''),'',MS('fixIntro')].concat(out).join('\n')+'\n':'',list=shownNotes();
-    if(list.length)md=(md?md+'\n---\n\n':'')+notesMarkdown(list);
+    var md=out.length?['# '+MS('fixTitle')+(title?': '+title:''),'',MS('fixIntro')].concat(out).join('\n')+'\n':'',list=Array.isArray(only)?only:shownNotes();
+    if(list.length)md=(md?md+'\n---\n\n':'')+notesMarkdown(list,Array.isArray(only));
     return md;
   }
-  function vdCopyState(){if(vdCopyEl)vdCopyEl.disabled=!fixBrief();}
-  if(vdCopyEl)vdCopyEl.addEventListener('click',function(){
-    var text=fixBrief();if(!text)return;nManual.hidden=true;
-    copyText(text,function(ok){
-      if(ok){say(MS('fixCopiedMsg'));status(MS('fixCopiedMsg'));vdCopyEl.textContent=S.fixCopied;clearTimeout(vdTimer);vdTimer=setTimeout(function(){vdCopyEl.textContent=MS('fixCopy');},2000);return;}
-      var ta=document.getElementById('nt-manual-text');document.getElementById('nt-panel').open=true;ta.value=text;nManual.hidden=false;ta.focus();ta.select();
+  /* Copy PR description (self mode): the brief as Markdown for the PR body. Sections: Summary, Contract changes, Risks,
+     Decisions, Not tested, Where to start, Verification; a section with nothing in it is left out. Code links become
+     `path:start-end`, a link within the page loses its link (its text stays), and the chips and controls are dropped. */
+  var vdPrEl=document.getElementById('vd-pr');
+  function mdLine(t){t=String(t).replace(/\s+/g,' ').trim().replace(/</g,'&lt;');return /^(?:[#>*+\-=~|]|\d+[.)]|`{3})/.test(t)?'\\'+t:t;}
+  function refText(r){return r.path+':'+(r.a===r.b?r.a:r.a+'-'+r.b);}
+  /* The code links of an item as code spans, a link to the old side marked outside the span. */
+  function mdRefs(li){
+    var seen={},out=[];
+    REFS.forEach(function(r){var t=mdCode(refText(r))+(r.side==='old'?' '+S.ovOld:'');if(r.li===li&&!seen[t]){seen[t]=1;out.push(t);}});
+    return out.join(', ');
+  }
+  /* The inline Markdown of an element: its text, code as code spans, a code link as its path:start-end, an https link as a link. */
+  function mdInline(root,skip){
+    var out='';
+    (function walk(n){
+      if(n.nodeType===3){out+=n.nodeValue.replace(/</g,'&lt;');return;}
+      if(n.nodeType!==1||n.hidden||/^(?:SCRIPT|STYLE)$/.test(n.tagName))return;
+      if(n.matches('.g-rm,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip')||skip&&n.matches(skip))return;
+      if(n.classList.contains('g-ref')){var r=REFS.find(function(x){return x.el===n;});out+=mdCode(r?refText(r):n.textContent.trim());return;}
+      if(n.tagName==='CODE'){out+=mdCode(n.textContent.trim());return;}
+      var href=n.tagName==='A'?n.getAttribute('href')||'':'',start=out.length;
+      [].forEach.call(n.childNodes,walk);
+      if(/^https:\/\//i.test(href)&&out.length>start)out=out.slice(0,start)+'['+out.slice(start).replace(/[\[\]]/g,'\\$&')+']('+href.replace(/[()\s]/g,encodeURIComponent)+')';
+    })(root);
+    return out.replace(/\s+/g,' ').trim();
+  }
+  function mdTable(t){
+    var rows=[].map.call(t.rows,function(r){return [].map.call(r.cells,function(c){return mdInline(c).replace(/\|/g,'\\|')||' ';});});
+    if(rows.length<2||!rows[0].length)return [];
+    var w=rows[0].length,line=function(c){while(c.length<w)c.push(' ');return '| '+c.slice(0,w).join(' | ')+' |';};
+    return [line(rows[0]),'| '+rows[0].map(function(){return '---';}).join(' | ')+' |'].concat(rows.slice(1).map(line));
+  }
+  /* The first PR's first five steps of the reading order, as the step list would show them (the order does not depend on what is open). */
+  function startSteps(){
+    var p=data.prs[0];if(!p)return [];
+    var keep=[ON,SUBJ,LINKED,HUB,omode];
+    omode=modeOf(p.key);computeOrder(p);
+    var rows=p.nodes.map(function(n){return all[n.id];}).sort(function(a,b){return ON[a.id]-ON[b.id];}).slice(0,5)
+      .map(function(n){return '- '+mdCode(n.path)+((n.note||n.role)?' — '+mdLine(n.note||n.role):'');});
+    ON=keep[0];SUBJ=keep[1];LINKED=keep[2];HUB=keep[3];omode=keep[4];
+    return rows;
+  }
+  function prDescription(){
+    var out=[],multi=data.prs.length>1;
+    function section(head,lines){if(lines.length)out.push('## '+head,'',lines.join('\n'),'');}
+    function items(sel,bullet){
+      return [].map.call(document.querySelectorAll(sel),function(li,i){var t=mdInline(li);return t?(bullet||(i+1)+'.')+' '+t:'';}).filter(function(x){return x;});
+    }
+    section(S.descSummary,items('#brief ul.brief-users>li','-'));
+    var ct=document.querySelector('#brief table.contracts');if(ct)section(S.descContracts,mdTable(ct));
+    section(S.descRisks,VR.map(function(li,i){
+      var sev=li.querySelector('.sev'),w=whoOf(li),t=mdInline(li,'.sev,.who');
+      return t?(i+1)+'. '+(sev?'**'+sev.textContent.trim()+'**'+(multi&&w?' · '+prName(w):'')+' — ':multi&&w?prName(w)+' — ':'')+t:'';
+    }).filter(function(x){return x;}));
+    section(S.descDecisions,VDEC.map(function(d){
+      var q=d.li.querySelector('.q'),t=mdLine(q?q.textContent:vdText(d.li)),w=whoOf(d.li),v=vdVal('dec',d.id),rec=d.opts.find(function(o){return o.el.classList.contains('rec');}),ans='';
+      if(v&&v[0]==='o')ans=vdOptLabel(d,v);else if(v==='d')ans=S.verDecided;else if(rec)ans=fmt(S.descRecommended,{o:rec.label});
+      return t?'- '+t+(multi&&w?' ('+prName(w)+')':'')+(ans?' → **'+mdLine(ans)+'**':''):'';
+    }).filter(function(x){return x;}));
+    section(S.descNotTested,items('#brief ul.gaps>li','-'));
+    var must=[].slice.call(document.querySelectorAll('#budget .b-group[data-b="must"] .b-list>li,#budget .b-group[data-b="read"] .b-list>li'));
+    section(S.descStart,must.length?must.map(function(li){
+      var refs=mdRefs(li),why=li.querySelector('.b-why'),w=whoOf(li);
+      return '- '+(multi&&w?prName(w)+' · ':'')+(refs||mdInline(li,'.b-n,.b-why'))+(why&&why.textContent.trim()?' — '+mdLine(why.textContent):'');
+    }):startSteps());
+    var ver=[];
+    [].forEach.call(document.querySelectorAll('main table.verif'),function(t){var rows=mdTable(t);if(rows.length)ver=ver.concat(ver.length?['']:[],rows);});
+    section(S.descVerification,ver);
+    return out.length?out.join('\n').replace(/\n+$/,'\n'):'';
+  }
+  /* Copy for GitHub (review mode, one button for each PR with a context): JSON for the agent, which posts it with post_review.py
+     after the reader has seen its dry run: {schema: 1, prKey, tip, event, body, comments: [{noteId, path, line, startLine?, side, body}]}.
+     The event comes from the gate (Approve, Request changes, else COMMENT, and "Not ready:" is a COMMENT); the body is the copied
+     review without the notes that sit on lines (a file note, a PR note, and a line note whose code changed or is gone stay in it);
+     a comment is a line note that still marks code (side LEFT for the old side, RIGHT for the new), the note's id is its noteId. */
+  function ghReview(key){
+    var ctx=own(CTX,key);if(!ctx)return null;
+    var gate=vdStats().gate,mapped=(PR[key]||PARENTS[key]||{}).tip||'',tip=String(ctx.tip||'');
+    var mine=notes.filter(function(n){return !n.dismissed&&ctxKey(n.pr)===key;}),inline=mine.filter(function(n){return n.scope==='line'&&live(n);});
+    var body=fixBrief(mine.filter(function(n){return inline.indexOf(n)<0;}));
+    if(!(tip&&mapped&&(tip.indexOf(mapped)===0||mapped.indexOf(tip)===0)))tip=mapped||tip;
+    var ev=gate==='approve'?'APPROVE':gate==='request'?'REQUEST_CHANGES':'COMMENT';
+    var comments=inline.map(function(n){
+      var p=span(n),o={noteId:n.id,path:n.path,line:p.b};
+      if(p.a<p.b)o.startLine=p.a;
+      o.side=n.side==='old'?'LEFT':'RIGHT';o.body='**'+KIND[n.kind].l+'**: '+n.text;return o;
     });
+    if(!body&&!comments.length&&ev!=='APPROVE')return null;
+    return {schema:1,prKey:key,tip:tip,event:ev,body:body,comments:comments};
+  }
+  function ghJson(key){var r=ghReview(key);return r?JSON.stringify(r,null,2)+'\n':'';}
+  var ghBtns=[];
+  Object.keys(CTX).filter(function(k){return PR[k]||PARENTS[k];}).reverse().forEach(function(key,i,all2){
+    if(!vdCopyEl)return;
+    var b=document.createElement('button'),many=all2.length>1;b.type='button';b.className='nt-b';b.id='vd-gh'+(many?'-'+key:'');b.dataset.pr=key;b.disabled=true;b.title=S.ghTitle;
+    var label=function(){return many?fmt(S.ghCopyPr,{pr:prName(key)}):S.ghCopy;};b.textContent=label();
+    vdCopyEl.insertAdjacentElement('afterend',b);ghBtns.push({el:b,key:key,label:label});
   });
+  function vdCopyState(){
+    if(vdCopyEl)vdCopyEl.disabled=!fixBrief();if(vdPrEl)vdPrEl.disabled=!prDescription();
+    ghBtns.forEach(function(g){g.el.disabled=!ghReview(g.key);});
+  }
+  /* A copy button: builds its Markdown on each click, copies it, and shows "Copied" for two seconds (or the text to copy by hand). */
+  function vdCopyBtn(btn,build,msg,label){
+    if(!btn)return;var timer=null;
+    btn.addEventListener('click',function(){
+      var text=build();if(!text)return;nManual.hidden=true;
+      copyText(text,function(ok){
+        if(ok){say(msg());status(msg());btn.textContent=S.fixCopied;clearTimeout(timer);timer=setTimeout(function(){btn.textContent=label();},2000);return;}
+        var ta=document.getElementById('nt-manual-text');document.getElementById('nt-panel').open=true;ta.value=text;nManual.hidden=false;ta.focus();ta.select();
+      });
+    });
+  }
+  vdCopyBtn(vdCopyEl,fixBrief,function(){return MS('fixCopiedMsg');},function(){return MS('fixCopy');});
+  vdCopyBtn(vdPrEl,prDescription,function(){return S.descCopiedMsg;},function(){return S.descCopy;});
+  ghBtns.forEach(function(g){vdCopyBtn(g.el,function(){return ghJson(g.key);},function(){return S.ghCopiedMsg;},g.label);});
   if(vdProgEl)vdProgEl.addEventListener('click',function(ev){var b=ev.target.closest?ev.target.closest('.pg-j'):null;if(b)vdJump(b.dataset.j);});
   document.addEventListener('click',function(ev){
     var b=ev.target.closest?ev.target.closest('.vd-b'):null,g=b&&b.parentNode;
@@ -4344,6 +4576,11 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     vdOvBox=document.createElement('div');vdOvBox.id='ov-vd';vdOvBox.className='ov-vd';vdOvBox.hidden=true;
     vdOvR=vdRiskGroup('');vdOvS=vdSpotGroup('');vdOvR.hidden=vdOvS.hidden=true;vdOvBox.append(vdOvR,vdOvS);h.appendChild(vdOvBox);
   })();
+  /* A claim of the PR description (review mode) gets a chip with its state: verified, partly, or missing. */
+  [].forEach.call(document.querySelectorAll('#brief ul.claims>li[data-claim]'),function(li){
+    var st=li.getAttribute('data-claim');if(!/^(?:verified|partly|missing)$/.test(st)||li.querySelector('.cl-chip'))return;
+    var c=document.createElement('span');c.className='cl-chip cl-'+st;c.textContent=S['claim'+st.charAt(0).toUpperCase()+st.slice(1)];li.insertBefore(c,li.firstChild);
+  });
   vdReady=true;vdSync();
   /* The map (or its overview of areas) where the reader shows it: under the toolbar with the Map view, in the
      workspace's left column with "Map" picked there, else in its right pane with "Map" picked there. In the left

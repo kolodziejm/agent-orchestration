@@ -127,5 +127,41 @@ module.exports = {
     t.check('brief: at phone width the page does not scroll sideways and the blocks stay in the window', phone.h <= 0 && fit.brief <= fit.w && fit.tbl <= fit.w && fit.budget <= fit.w, { phone: phone.h, fit });
     await t.shot('brief-phone', '#brief');
     t.noErrors('brief: no page errors in either theme or at phone width');
+
+    // What the brief says about the PR's own words (review: claims, each with a chip) or the plan (self: not asked for, planned but missing).
+    const CLAIMS = t.url(t.fixtures, 'brief', 'claims', 'review.html');
+    const INTENT = t.url(t.fixtures, 'brief', 'intent', 'review.html');
+    const COLOURS = `(function(){function c(sel,p){var e=document.querySelector(sel);return e?getComputedStyle(e)[p]:null;}
+      return {chips:[].map.call(document.querySelectorAll('#claims ul.claims>li'),function(l){var x=l.firstElementChild;return x.className+'|'+x.textContent;}),
+        bar:['verified','partly','missing'].map(function(k){return c('#claims li[data-claim="'+k+'"]','borderLeftColor');}),chip:['verified','partly','missing'].map(function(k){return c('#claims li[data-claim="'+k+'"] .cl-chip','backgroundColor');}),
+        ink:['verified','partly','missing'].map(function(k){return c('#claims li[data-claim="'+k+'"] .cl-chip','color');}),
+        extras:c('#intent ul.extras>li','borderLeftColor'),missing:c('#intent ul.missing>li','borderLeftColor'),h:document.documentElement.scrollWidth-document.documentElement.clientWidth};})()`;
+    let lightCl = null;
+    for (const dark of [false, true]) {
+      const th = dark ? 'dark' : 'light';
+      await t.fresh(CLAIMS, { steps: false, dark });
+      const cl = await B.ev(COLOURS);
+      t.check(`claims ${th}: each claim has a chip in words (verified, partly, missing) in front of its text`, cl.chips.join() === 'cl-chip cl-verified|verified,cl-chip cl-partly|partly,cl-chip cl-missing|missing', cl.chips);
+      t.check(`claims ${th}: the three states read apart (bar, chip background, and ink each differ), from tokens`, new Set(cl.bar).size === 3 && new Set(cl.chip).size === 3 && new Set(cl.ink).size === 3, cl);
+      t.check(`claims ${th}: the claims sit in the brief after the users' list and are in the contents`, await B.ev(`(function(){var b=document.getElementById('brief'),c=document.getElementById('claims'),u=b.querySelector('.brief-users');
+        return b.contains(c)&&!!(u.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)&&[].some.call(document.querySelectorAll('nav.toc a'),function(a){return a.getAttribute('href')==='#claims'&&a.textContent==='Claims';});})()`));
+      await B.ev(`document.querySelector('#claims li[data-claim="partly"] button.g-ref').click()`); await sleep(500);
+      t.check(`claims ${th}: a claim's code link opens its lines`, (await B.ev('T.tab()')) === 'B' && await B.ev(NF('src/api/items.ts', 'new', 4)), await B.ev('T.tab()'));
+      t.check(`claims ${th}: a claim with no code link (a missing one) keeps its text and gets no verdict controls`, await B.ev(`(function(){var l=document.querySelector('#claims li[data-claim="missing"]');return /Old exports still work/.test(l.textContent)&&!l.querySelector('.vd')&&!l.querySelector('button.g-ref');})()`));
+      await t.shot(`claims-${th}`, '#claims');
+      if (!dark) lightCl = cl; else t.check('claims dark: the colours differ from light', ['bar', 'chip', 'ink'].every((k) => cl[k].join() !== lightCl[k].join()), { lightCl, cl });
+      t.noErrors(`claims ${th}: no page errors`);
+
+      await t.fresh(INTENT, { steps: false, dark });
+      const it = await B.ev(COLOURS);
+      t.check(`intent ${th}: "Not asked for" and "Planned but missing" are two lists with their own colours, after the users' list`, it.extras && it.missing && it.extras !== it.missing && await B.ev(`(function(){var s=document.getElementById('intent');
+        return [].map.call(s.querySelectorAll('h3'),function(h){return h.textContent;}).join()==='Not asked for,Planned but missing'&&s.querySelectorAll('ul.extras>li').length===2&&s.querySelectorAll('ul.missing>li').length===2&&!s.querySelector('.cl-chip')&&!s.querySelector('.vd');})()`), it);
+      await B.ev(`document.querySelector('#intent ul.extras button.g-ref').click()`); await sleep(500);
+      t.check(`intent ${th}: a code link in the lists opens its lines`, (await B.ev('T.tab()')) === 'B' && await B.ev(NF('src/api/items.ts', 'new', 1)), await B.ev('T.tab()'));
+      await t.shot(`intent-${th}`, '#intent');
+      t.noErrors(`intent ${th}: no page errors`);
+    }
+    await t.fresh(CLAIMS, { dark: false, width: 390, height: 844, steps: false });
+    t.check('claims: at phone width the page does not scroll sideways', (await B.ev(COLOURS)).h <= 0);
   },
 };

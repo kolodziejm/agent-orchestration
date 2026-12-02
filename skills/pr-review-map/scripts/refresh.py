@@ -44,6 +44,13 @@ The mode (assemble.py --mode self|review; a manifest without it is self) and the
 so it changes with them. Reader verdicts live in the browser under the same storage key, keyed by risk and decision id and by
 PR and path, so they survive a refresh; the narrative's ids are what keeps them attached.
 
+PR contexts (assemble.py --context KEY=PATH, scripts/pr_context.py: the PR text, CI checks, and review threads; review mode) are
+fetched again before anything is rebuilt, one `pr_context.py` run per recorded context (read-only `gh`, in the PR's repository),
+so the CI block and the threads on the page are current. A fetch that fails keeps the previous file and warns; `--assemble-only`
+does not fetch. Since your review: when `posted-<key>.json` (scripts/post_review.py) exists for a PR, refresh.py writes
+`since-review.json` ({KEY: {sha, commits, files}}: `git rev-list --count reviewed..tip` and `git diff --name-only reviewed..tip`, read-only)
+and assemble.py shows "Since your review at <sha>: N commits, M files" in the banner and a "since review" badge on those files.
+
 Screenshots (assemble.py --screens, scripts/screens.py, references/screenshots.md) are replayed from the manifest; a
 `screens.json` in SCRATCH_DIR that the manifest does not name yet is picked up too, so adding screenshots to an existing page
 is: write screens.json, run `--assemble-only`, republish. When a PR's tip is no longer the one a pair was taken at, refresh.py
@@ -84,6 +91,7 @@ from gen_diffs import fingerprint  # noqa: E402
 HERE = Path(__file__).resolve().parent
 STRINGS = HERE.parent / "assets" / "strings.json"
 PREVIOUS = "previous.json"
+SINCE_REVIEW = "since-review.json"
 FIXED_BASE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 
@@ -151,8 +159,78 @@ def assemble_args(here: Path, section: dict, previous: Path | None) -> list[str]
               "storage-key": text(section, "storageKey"), "out": manifest.resolve(here, section["out"]),
               "strings": manifest.resolve(here, section.get("strings")), "template": manifest.resolve(here, section.get("template")),
               "previous": previous, "spot-check": spot_check(section), "screens": screens_file(here, section),
-              "mode": mode(section)}
-    return [f"--{name}={value}" for name, value in values.items() if value is not None]
+              "mode": mode(section), "since-review": since_review_file(here)}
+    return [f"--{name}={value}" for name, value in values.items() if value is not None] + [f"--context={key}={path}" for key, path in contexts_of(here, section)]
+
+
+def contexts_of(here: Path, section: dict) -> list[tuple[str, Path]]:
+    """The PR contexts assemble.py was given: [(PR key, path)] from the manifest's [[KEY, path]] pairs."""
+    pairs = section.get("contexts") or []
+    if not isinstance(pairs, list) or not all(isinstance(p, list) and len(p) == 2 and isinstance(p[0], str) and manifest.KEY.fullmatch(p[0])
+                                              and isinstance(p[1], str) and p[1] and not re.search(r"[\x00-\x1f\x7f]", p[1]) for p in pairs):
+        raise SystemExit(f"{manifest.NAME}: assemble contexts must be a list of [KEY, path]")
+    return [(key, manifest.resolve(here, path)) for key, path in pairs]
+
+
+def since_review_file(here: Path) -> Path | None:
+    """since-review.json when refresh.py wrote one (assemble.py shows what happened since the last posted review), else None."""
+    path = here / SINCE_REVIEW
+    return path if path.is_file() else None
+
+
+def refetch_contexts(here: Path, asm: dict, build: dict) -> list[str]:
+    """Run pr_context.py again for every recorded context and swap the file in; a failed fetch keeps the old file. Returns warnings."""
+    warnings = []
+    repos = {pr["key"]: pr["repo"] for pr in build.get("prs", []) if isinstance(pr, dict) and "key" in pr and "repo" in pr}
+    for key, path in contexts_of(here, asm):
+        old = load_json_safe(path)
+        number = old.get("number") if isinstance(old, dict) else None
+        if key not in repos or not (isinstance(number, int) and not isinstance(number, bool) and number > 0):
+            warnings.append(f"PR {key}: cannot fetch its context again ({'no repository recorded for it' if key not in repos else f'{path.name} has no PR number'}); "
+                            "kept the previous file")
+            continue
+        side = path.with_name(path.name + ".new")
+        result = subprocess.run([sys.executable, str(HERE / "pr_context.py"), "--repo", repos[key], "--pr", str(number), "--key", key, "--out", str(side)],
+                                capture_output=True, text=True)
+        if result.returncode != 0:
+            side.unlink(missing_ok=True)
+            reason = (result.stderr or result.stdout).strip().splitlines()
+            warnings.append(f"PR {key}: could not fetch its context again, kept {path.name} (CI and threads may be out of date): {reason[0] if reason else 'no output'}")
+            continue
+        side.replace(path)
+        print(f"PR {key}: context fetched again ({result.stdout.strip().splitlines()[-1] if result.stdout.strip() else path.name})")
+    return warnings
+
+
+def load_json_safe(path: Path):
+    try:
+        return load_json(path)
+    except (OSError, ValueError):
+        return None
+
+
+def since_review(here: Path, build: dict, tips: dict[str, str]) -> list[str]:
+    """Write since-review.json for each PR with a posted-<key>.json (else remove it); returns warnings. `tips` are the PRs' new tips."""
+    repos = {pr["key"]: pr["repo"] for pr in build.get("prs", []) if isinstance(pr, dict) and "key" in pr and "repo" in pr}
+    out, warnings = {}, []
+    for key in sorted(repos):
+        posted = load_json_safe(here / f"posted-{key}.json")
+        sha = posted.get("tip") if isinstance(posted, dict) else None
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{7,40}", sha) or key not in tips:
+            continue
+        count = git(repos[key], "rev-list", "--count", f"{sha}..{tips[key]}")
+        names = git(repos[key], "diff", "--name-only", f"{sha}..{tips[key]}")
+        if count is None or names is None or not count.isdigit():
+            warnings.append(f"PR {key}: cannot compare the tip with your review at {sha[:7]} (is that commit fetched?); no \"since review\" mark")
+            continue
+        out[key] = {"sha": sha, "commits": int(count), "files": sorted(n for n in names.splitlines() if n)}
+        print(f"PR {key}: since your review at {sha[:7]}: {out[key]['commits']} commits, {len(out[key]['files'])} files")
+    path = here / SINCE_REVIEW
+    if out:
+        path.write_text(json.dumps(out, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    else:
+        path.unlink(missing_ok=True)
+    return warnings
 
 
 def screens_file(here: Path, section: dict) -> Path | None:
@@ -291,7 +369,8 @@ def main() -> int:
     if not isinstance(split, list) or not all(isinstance(e, dict) and isinstance(e.get("path"), str) for e in split):
         raise SystemExit(f"{manifest.NAME}: build_graph chunks must be a list of {{path, parent, tip}}")
     chunk_paths = [manifest.resolve(here, entry["path"]) for entry in split]
-    writes = [out] + ([] if args.assemble_only else [manifest.resolve(here, build["out"]), manifest.resolve(here, gen["out"]), *chunk_paths])
+    contexts = contexts_of(here, asm)
+    writes = [out] + ([] if args.assemble_only else [manifest.resolve(here, build["out"]), manifest.resolve(here, gen["out"]), *chunk_paths, *(p for _, p in contexts)])
     outside = [str(path) for path in writes if not manifest.inside(here, path)]
     if outside and not args.allow_outside:
         raise SystemExit(f"{manifest.NAME} would write outside {here}: {', '.join(outside)}; "
@@ -316,13 +395,14 @@ def main() -> int:
     if [str(path.resolve()) for path in chunk_paths] != [str(manifest.resolve(here, p).resolve()) for p in gen.get("chunks") or [] if isinstance(p, str)]:
         raise SystemExit(f"{manifest.NAME}: build_graph and gen_diffs split different PRs into parts; run both once with the same --chunks")
 
+    warnings = refetch_contexts(here, asm, build)
     old_graph, old_diffs = load_json(graph_path), load_json(diffs_path)
     old_files = file_fingerprints(old_graph, old_diffs) if old_graph and old_diffs else None
     old_tips = dict(build.get("tips", {}))
-    new_tips, moved, warnings = {}, [], []
+    new_tips, moved = {}, []
     # Parts first: a part that cannot be mapped stops here, before anything is rebuilt or written.
     label = new_part_label(here, asm)
-    chunked, side_chunks, side_data, split_after, ends = set(), {}, {}, [], []
+    chunked, side_chunks, side_data, split_after, ends, chunk_tips = set(), {}, {}, [], [], {}
     for entry, path in zip(split, chunk_paths):
         before_data = chunks.load(path)
         parent = before_data["parent"]
@@ -330,6 +410,7 @@ def main() -> int:
         tip = resolve_tip(parent["repo"], parent["range"])
         if not tip:
             raise SystemExit(f"PR {parent['key']}: cannot resolve {tip_of(parent['range'])!r} in {parent['repo']}; fetch it or fix the range")
+        chunk_tips[parent["key"]] = tip
         old = entry.get("tip") if isinstance(entry.get("tip"), str) else ""
         after_data, messages, remapped = chunks.advance(before_data, tip, label, str(path))
         print(f"PR {parent['key']} ({len(after_data['parts'])} parts): {old[:7] or '?'} -> {tip[:7]}" + ("" if old != tip else " (unchanged)"))
@@ -428,6 +509,7 @@ def main() -> int:
         current = replaced[0] if replaced else 0
         previous.write_text(json.dumps({"generation": current, "tips": short, "files": old_files}, ensure_ascii=False, indent=1,
                                        sort_keys=True) + "\n", encoding="utf-8")
+    warnings += since_review(here, build, {**new_tips, **chunk_tips})
     step("assemble.py", assemble_args(here, asm, previous))
     step("validate.py", ["--", str(out)])
 

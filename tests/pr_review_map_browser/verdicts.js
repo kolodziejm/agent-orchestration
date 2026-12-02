@@ -307,6 +307,56 @@ module.exports = {
     t.check('no mode: a question reads Not ready, as in self mode', (await B.ev(PROG)).state === 'Not ready: 1 question');
     t.noErrors('no mode: no page errors');
 
+    // What the brief says about the intent: claims of the PR description (review) and the plan's lists (self) join the copied Markdown but never the gate.
+    const INTENT = t.url(t.fixtures, 'brief', 'intent', 'review.html');
+    const CLAIMS = t.url(t.fixtures, 'brief', 'claims', 'review.html');
+    const SMALLID = t.url(t.fixtures, 'brief', 'small', 'ids', 'review.html');
+    const COPYPR = `(function(){window.__copied=null;navigator.clipboard.writeText=function(t){window.__copied=t;return Promise.resolve();};document.getElementById('vd-pr').click();
+      return new Promise(function(r){var n=0;(function w(){if(window.__copied!==null||++n>20)r(window.__copied);else setTimeout(w,50);})();});})()`;
+    for (const dark of [false, true]) {
+      const th = dark ? 'dark' : 'light';
+      await t.fresh(INTENT, { steps: false, dark });
+      s = await B.ev(PROG);
+      t.check(`intent ${th}: the lists do not count in the progress line, and Copy fix brief is on for them alone`, s.n === 'Risks 0/3 · Decisions 0/3 · Must read 0/4' && s.state === 'Not ready: 3 risks open, 3 decisions open' && !s.copy, s);
+      let md = await B.ev(COPY);
+      t.check(`intent ${th}: the fix brief lists "Planned but missing", then "Not asked for", each with its code links`, !!md && /## Planned but missing \(2\)\n\n- Plan item 3, "retry on 502": nothing found by git grep retry\n- The note for the new route \(`docs\/notes\.md:1-3`\)\n/.test(md)
+        && /## Not asked for \(2\)\n\n- Debug output left in the item loader \(`src\/api\/items\.ts:1-2`\)\n- An unrelated rename of the list component\n/.test(md) && md.indexOf('## Planned but missing') < md.indexOf('## Not asked for'), md);
+      await press('#risk-1', 'fix');
+      md = await B.ev(COPY);
+      t.check(`intent ${th}: after the risks and the decisions, before the notes`, md.indexOf('## Needs fix') < md.indexOf('## Planned but missing') && !/## Claims/.test(md), md);
+
+      // Copy PR description (self): the brief as Markdown for the PR body.
+      await t.fresh(INTENT, { steps: false, dark });
+      t.check(`pr description ${th}: the button sits beside Copy fix brief and is on (the brief has something to copy)`, await B.ev(`(function(){var a=document.getElementById('vd-copy'),b=document.getElementById('vd-pr');return !!b&&a.nextElementSibling===b&&b.textContent==='Copy PR description'&&!b.disabled;})()`));
+      await press('#dec-1', 'o1');
+      const pr = await B.ev(COPYPR);
+      const secs = pr ? [...pr.matchAll(/^## (.*)$/gm)].map((m) => m[1]) : [];
+      t.check(`pr description ${th}: the sections come in order, each with something in it`, secs.join('|') === 'Summary|Contract changes|Risks|Decisions|Not tested|Where to start|Verification' && !/\n\n\n/.test(pr), pr);
+      t.check(`pr description ${th}: the summary and the table of contract changes, code links as path:start-end text`, /## Summary\n\n- Staff see which clinic a session belongs to\.\n- Old exports stop working\.\n\n## Contract changes\n\n\| Kind \| What \| PR \| Code \|\n\| --- \| --- \| --- \| --- \|\n\| Migration \| Adds `visits\.slot_id`, NOT NULL, no default \| A \| `db\/migrations\/0042_slot\.sql:1-8` \|\n\| Route \| `GET \/items` returns 404 for an unknown clinic \| B \| `src\/api\/items\.ts:3-6` \|\n/.test(pr), pr);
+      t.check(`pr description ${th}: the risks are ranked with severity, PR, text, and links in place`, /## Risks\n\n1\. \*\*High\*\* · A #1 — The tenant check is gone, so a token of one clinic opens another's data `src\/auth\/session\.ts:5-9`\n2\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice `src\/api\/items\.ts:3-6`\n3\. \*\*Low\*\* · C #3 — /.test(pr), pr);
+      t.check(`pr description ${th}: a decision shows the option chosen, else the recommendation, else only the question`, /## Decisions\n\n- Ship the 404 for an unknown clinic now, or behind a flag\? \(B #2\) → \*\*Behind a flag\*\*\n- Keep the 3 s timeout\? \(B #2\) → \*\*recommended: Keep 3 s\*\*\n- Rename the route\? \(C #3\)\n\n## Not tested/.test(pr), pr);
+      t.check(`pr description ${th}: not tested, where to start (the budget's files to read, risky first, with why), and verification`, /## Not tested\n\n- The four PRs were never run together\.\n\n## Where to start\n\n- A #1 · `db\/migrations\/0042_slot\.sql:1`\n/.test(pr) && /- A #1 · `src\/auth\/session\.ts:5-9` — Tenant check dropped\n/.test(pr)
+        && /- D #4 · `src\/auth\/legacy\.ts:2-4` \(old side\) — Removed check\n/.test(pr)
+        && /## Verification\n\n\| PR \| Tests \|\n\| --- \| --- \|\n\| A \| ran \|\n\| B \| not run \|\n$/.test(pr) && !/Personal|#brief|\(#/.test(pr), pr);
+      t.check(`pr description ${th}: the button confirms, and goes back`, await B.ev(`document.getElementById('vd-pr').textContent==='Copied ✓'`) && (await (async () => { await sleep(2300); return B.ev(`document.getElementById('vd-pr').textContent`); })()) === 'Copy PR description');
+      await t.fresh(SMALLID, { steps: false, dark });
+      const sm = await B.ev(COPYPR);
+      t.check(`pr description ${th}: with no budget, "Where to start" is the first steps of the reading order, each file with its note or role`, !!sm && /## Where to start\n\n- `src\/index\.ts` — Re-exports &lt;b>sort&lt;\/b>\n- `src\/sort\.ts` — Sorts a copy by name\n- `src\/sort\.test\.ts`\n$/.test(sm) && !/## (Decisions|Contract changes|Verification|Not tested)/.test(sm)
+        && /## Risks\n\n1\. \*\*Medium\*\* — Sorting is case-sensitive `src\/sort\.ts:2-3`\n/.test(sm), sm);
+      t.check(`pr description ${th}: asking for the steps leaves the step list as it was`, await B.ev(`(function(){var n=T.rows().map(function(x){return x.no;});return n.length>0&&n.every(function(v,i){return v===i+1;});})()`));
+
+      await t.fresh(CLAIMS, { steps: false, dark });
+      s = await B.ev(PROG);
+      t.check(`claims ${th}: the claims do not count in the progress line, and Copy review is on for them alone`, s.n === 'Risks 0/3 · Choices 0/3 · Must read 0/4' && s.state === 'Not ready: 3 risks open, 3 choices open' && !s.copy && !(await B.ev(`!!document.getElementById('vd-pr')`)), s);
+      md = await B.ev(COPY);
+      t.check(`${th} claims: the review lists the claims not met (partly, then missing) with their evidence, and leaves the verified one out`, !!md && /## Claims not met \(2\)\n\n- \*\*partly\*\* · "Retries are bounded": only the loader \(`src\/api\/items\.ts:3-6`\)\n- \*\*missing\*\* · "Old exports still work": searched git grep export, nothing\n/.test(md)
+        && !/Sessions are checked/.test(md), md);
+      await press('#dec-1', 'disagree');
+      md = await B.ev(COPY);
+      t.check(`claims ${th}: after the disagreements`, md.indexOf('## Disagreements') < md.indexOf('## Claims not met'), md);
+      t.noErrors(`intent and claims ${th}: no page errors`);
+    }
+
     // The sample is the same for the same branches, and a page without one has none.
     await t.fresh(PAGE, { steps: false });
     t.check('spot-check: a page built with --spot-check 0 has no sample, no Spot-check counter, and no warning', await B.ev(`!document.querySelector('#budget .b-spot')&&!document.querySelector('#budget .b-spotwarn')&&!/Spot-check/.test(document.getElementById('pg-n').textContent)`));

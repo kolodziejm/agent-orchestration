@@ -35,11 +35,19 @@ the HTML parser out of the data.
 
 The brief gets one generated progress line at its top (verdicts on the risks `id="risk-N"` and the decisions `id="dec-N"` of the
 narrative, the must-read files, the spot-check; "Ready for review" or "Not ready:" with counts) and a "Copy fix brief" button; the
-viewer keeps it up to date from the reader's verdicts, which live in localStorage beside the notes.
+viewer keeps it up to date from the reader's verdicts, which live in localStorage beside the notes. In self mode a second button, "Copy PR description",
+copies the brief as Markdown for the PR body (the viewer builds it from the page).
 
 --mode self|review (default self; recorded in review-map.json, replayed by refresh.py, embedded in the page's config as `mode`) says whose
 change it is: your own (decisions are yours to pick; "Ready for review", "Copy fix brief") or a colleague's (decisions are the author's
 choices to agree or disagree with; the gate reads "Approve", "Comment:", or "Request changes:"; "Copy review"). A page without a mode is self.
+
+--context KEY=PATH (repeatable, review mode; `pr_context.py` writes the file) gives a PR's own words, CI checks, and review threads. The page then gets
+a generated "CI" block in Before merging (the head commit and whether it is the mapped tip, passed / failed / pending counts, the failed and
+pending checks listed, links only when they are `https:`) and the viewer shows the unresolved threads on their lines; the hand-written
+verification table is not written in that case. The paths go in review-map.json, which refresh.py replays after fetching each context
+again. --since-review PATH (written by refresh.py from `posted-<key>.json`) is {KEY: {sha, commits, files}}: the page shows "Since your
+review at <sha>" and marks those files.
 
 --screens names a screens.json (scripts/screens.py, references/screenshots.md): the before/after screenshots, taken only
 when the user asked for them. It is checked as `screens.py check` does (a failure stops the build), each image is embedded as a
@@ -81,11 +89,13 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 sys.dont_write_bytecode = True  # importing manifest.py must not leave a __pycache__ in the skill
 import attention  # noqa: E402
 import chunks  # noqa: E402
 import manifest  # noqa: E402
+import pr_context  # noqa: E402
 import screens  # noqa: E402
 import tours  # noqa: E402
 
@@ -251,7 +261,7 @@ def mode_key(strings: dict, key: str, mode: str) -> str:
 def progress_html(strings: dict, risks: int, decisions: int, must: int, spot: int, mode: str = "self") -> str:
     """The brief's progress line as the page starts out, with no verdict given: counters ("Risks 0/7 · Decisions 0/5 ·
     Must read 0/17 · Spot-check 0/3"), then "Not ready:" with what is open, and the "Copy fix brief" button ("Copy review" in
-    review mode; off until there is something to copy). The viewer rewrites the counters and the state from the reader's verdicts, so a page read without
+    review mode; off until there is something to copy), in self mode followed by "Copy PR description". The viewer rewrites the counters and the state from the reader's verdicts, so a page read without
     script shows this. Empty when the change has nothing to track."""
     if not (risks or decisions or must or spot):
         return ""
@@ -264,7 +274,8 @@ def progress_html(strings: dict, risks: int, decisions: int, must: int, spot: in
         state = f'<span class="pg-state not" id="pg-state" aria-live="polite"><strong>{html.escape(strings["progNot"])}</strong> ' + ", ".join(parts) + "</span>"
     return (f'<div class="vd-prog" id="vd-prog" role="group" aria-label="{html.escape(strings["progLabel"], quote=True)}">'
             f'<span class="pg-n" id="pg-n">{html.escape(counters)}</span>{state}'
-            f'<button type="button" class="nt-b" id="vd-copy" disabled>{html.escape(strings[mode_key(strings, "fixCopy", mode)])}</button></div>')
+            f'<button type="button" class="nt-b" id="vd-copy" disabled>{html.escape(strings[mode_key(strings, "fixCopy", mode)])}</button>'
+            + (f'<button type="button" class="nt-b" id="vd-pr" disabled>{html.escape(strings["descCopy"])}</button>' if mode == "self" else "") + "</div>")
 
 
 def with_progress(head: str, block: str) -> str:
@@ -334,6 +345,98 @@ def load_strings(lang: str, overrides: Path | None) -> dict:
             else:
                 base[key] = value
     return base
+
+
+def https_link(url: object, label: str) -> str:
+    """`label` (already escaped) as a link when `url` is an https: address, else as it is: a link from outside is never anything else."""
+    if isinstance(url, str) and url.startswith("https://") and not re.search(r"[\s\x00-\x1f\x7f\"'<>]", url) and urlsplit(url).hostname:
+        return f'<a href="{html.escape(url, quote=True)}" rel="noopener noreferrer" target="_blank">{label}</a>'
+    return label
+
+
+def same_commit(a: str, b: str) -> bool:
+    """Whether two commit ids (either may be abbreviated, at least 7 digits) name the same commit."""
+    a, b = a.lower(), b.lower()
+    return len(a) >= 7 and len(b) >= 7 and (a.startswith(b) or b.startswith(a))
+
+
+def parse_contexts(pairs: list[str], graph: dict) -> dict[str, tuple[Path, dict]]:
+    """{PR key: (path, context)} for each `KEY=PATH` (SystemExit on a bad pair, an unknown PR, or a file that is not that PR's context)."""
+    keys = {pr["key"] for pr in graph["prs"]} | {parent["key"] for parent in graph.get("parents") or []}
+    out: dict[str, tuple[Path, dict]] = {}
+    for pair in pairs:
+        key, sep, path = pair.partition("=")
+        if not sep or not manifest.KEY.fullmatch(key) or not path:
+            raise SystemExit(f"--context {pair!r} must be KEY=PATH")
+        if key not in keys:
+            raise SystemExit(f"--context {key}: not a PR of graphs.json ({', '.join(sorted(keys))})")
+        if key in out:
+            raise SystemExit(f"--context {key} given twice")
+        context = pr_context.load(Path(path))
+        if context["key"] != key:
+            raise SystemExit(f"--context {key}={path}: the file is the context of PR {context['key']}")
+        out[key] = (Path(path), context)
+    return out
+
+
+def ci_html(strings: dict, graph: dict, contexts: dict[str, tuple[Path, dict]]) -> str:
+    """The generated CI block, one entry per context: the head commit (and whether it is the mapped tip), the counts, and the failed
+    and pending checks with a link when they have an https: one. Everything from a context is escaped; empty without contexts."""
+    tips = {entry["key"]: str(entry.get("tip") or "") for entry in [*graph["prs"], *(graph.get("parents") or [])]}
+    blocks = []
+    for key, (_, context) in contexts.items():
+        checks = [c for c in context["checks"] if isinstance(c, dict)]
+        counts = {state: sum(1 for c in checks if c.get("state") == state) for state in ("passed", "failed", "pending")}
+        state = "failed" if counts["failed"] else "pending" if counts["pending"] else "passed" if checks else "none"
+        head, mapped = str(context.get("headRefOid") or ""), tips.get(key, "")
+        tip = ""
+        if head:
+            tip = f'<code class="ci-tip">{html.escape(head[:7])}</code> ' + (
+                html.escape(strings["ciTipSame"]) if mapped and same_commit(head, mapped) else
+                html.escape(strings["ciTipMoved"].replace("{sha}", mapped[:7]) if mapped else strings["ciTipUnknown"]))
+        bits = [f'<span class="ci-n ci-{name}">{html.escape(count_text(strings, "ci" + name.capitalize(), counts[name]))}</span>'
+                for name in ("passed", "failed", "pending") if counts[name]]
+        summary = " · ".join(([tip] if tip else []) + (bits or [html.escape(strings["ciNone"])]))
+        items = []
+        for check in checks:
+            if check.get("state") in ("failed", "pending"):
+                name = html.escape(str(check.get("name") or ""))
+                workflow = f' <span class="ci-wf">{html.escape(str(check["workflow"]))}</span>' if check.get("workflow") else ""
+                items.append(f'<li class="ci-{check["state"]}"><span class="ci-st">{html.escape(strings["ciState" + check["state"].capitalize()])}</span> '
+                             f'{https_link(check.get("url"), name)}{workflow}</li>')
+        listing = f'\n<ul class="ci-list">{"".join(items)}</ul>' if items else ""
+        blocks.append(f'<div class="ci-pr" data-pr="{html.escape(key, quote=True)}" data-state="{state}">\n'
+                      f'<p class="ci-sum"><span class="who tag c-{html.escape(key)}">{html.escape(key)}</span> {summary}</p>{listing}\n</div>')
+    return '<div class="ci" id="ci">\n' + "\n".join(blocks) + "\n</div>" if blocks else ""
+
+
+def with_ci(body: str, block: str, strings: dict) -> str:
+    """`body` with the CI block as the last group of its "Before merging" section, else as a section of its own at the end."""
+    if not block:
+        return body
+    title = html.escape(strings["ciTitle"])
+    found = re.search(r'<section\b[^>]*\bid="before-merging"', body, re.IGNORECASE)
+    close = body.find("</section>", found.end()) if found else -1
+    if close >= 0:
+        return body[:close] + f"<h3>{title}</h3>\n{block}\n" + body[close:]
+    return body + f'\n<section id="ci-section" data-toc="{title}">\n<h2>{title}</h2>\n{block}\n</section>'
+
+
+def context_config(contexts: dict[str, tuple[Path, dict]]) -> dict:
+    """What the viewer needs of each context: the head commit, the PR's address, and its review threads (text, shown as text)."""
+    return {key: {"tip": context.get("headRefOid") or "", "url": context.get("url") or "", "number": context["number"],
+                  "threads": [t for t in context["threads"] if isinstance(t, dict)]} for key, (_, context) in contexts.items()}
+
+
+def load_since_review(path: Path) -> dict:
+    """{KEY: {sha, commits, files}} written by refresh.py, checked for shape."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    ok = isinstance(data, dict) and all(
+        manifest.KEY.fullmatch(key) and isinstance(v, dict) and isinstance(v.get("sha"), str) and isinstance(v.get("commits"), int) and not isinstance(v.get("commits"), bool)
+        and isinstance(v.get("files"), list) and all(isinstance(f, str) for f in v["files"]) for key, v in data.items())
+    if not ok:
+        raise SystemExit(f'{path}: expected {{KEY: {{"sha": str, "commits": n, "files": [path]}}}}')
+    return {key: {"sha": v["sha"], "commits": v["commits"], "files": v["files"]} for key, v in data.items()}
 
 
 def load_previous(path: Path) -> dict:
@@ -413,6 +516,9 @@ def main() -> int:
     parser.add_argument("--mode", choices=manifest.MODES, default="self",
                         help="self: your own change, decisions are yours to pick; review: a colleague's change, decisions are the author's choices "
                              "to agree or disagree with (default self)")
+    parser.add_argument("--context", action="append", default=[], metavar="KEY=PATH",
+                        help="review mode: a PR's context (pr_context.py: its text, CI checks, review threads); repeatable, one per PR")
+    parser.add_argument("--since-review", type=Path, help="since-review.json (written by refresh.py): the commits and files since your last posted review")
     parser.add_argument("--no-manifest", action="store_true", help="do not record this run in review-map.json")
     args = parser.parse_args()
 
@@ -427,6 +533,11 @@ def main() -> int:
         raise SystemExit(f"the narrative must contain exactly one {MARKER} line")
     head, body = (part.strip("\n") for part in narrative.split(MARKER))
     strings = load_strings(args.lang, args.strings)
+    recorded = parse_contexts(args.context, graph)
+    contexts = recorded if args.mode == "review" else {}
+    if recorded and not contexts:
+        print("warning: --context is for review mode; this page has no CI block and no threads")
+    body = with_ci(body, ci_html(strings, graph, contexts), strings)
     size = attention.size_for(graph)
     budget = budget_section(graph, diffs, strings, args.spot_check) if size == "large" else ""
     must, spot = (len(re.findall(r"<li>", "".join(re.findall(rf'<div class="b-group" data-b="{name}">.*?</div>', budget, re.DOTALL)))) for name in ("must", "spot"))
@@ -450,6 +561,11 @@ def main() -> int:
     config = {"lang": args.lang, "title": args.title, "storageKey": storage_key, "target": args.target, "mode": args.mode, "strings": strings, "prs": prs}
     if previous is not None:
         config["previous"] = previous
+    if contexts:
+        config["contexts"] = context_config(contexts)
+    since = load_since_review(args.since_review) if args.since_review else {}
+    if since and args.mode == "review":
+        config["sinceReview"] = since
     here = args.graph.resolve().parent
     last = None if args.no_manifest else manifest.read(here).get("assemble")
     before = manifest.history([args.out, manifest.resolve(here, last.get("out")) if isinstance(last, dict) and last.get("out") else None])
@@ -515,6 +631,8 @@ def main() -> int:
             "narrative": manifest.stored(here, args.narrative), "title": args.title, "lang": args.lang,
             "strings": manifest.stored(here, args.strings), "storageKey": storage_key, "target": args.target,
             "mode": args.mode, "spotCheck": args.spot_check, "screens": manifest.stored(here, args.screens),
+            "contexts": [[key, manifest.stored(here, path)] for key, (path, _) in sorted(recorded.items())],
+            "sinceReview": manifest.stored(here, args.since_review),
             "template": None if args.template.resolve() == DEFAULT_TEMPLATE else manifest.stored(here, args.template),
             "out": manifest.stored(here, args.out), "previous": manifest.stored(here, args.previous),
         })

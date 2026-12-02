@@ -592,7 +592,42 @@ def sec(d: Path) -> dict:
     nofp.write_text(json.dumps({k: [{kk: v for kk, v in e.items() if kk != "fp"} for e in es] for k, es in entries.items()}), encoding="utf-8")
     assemble(graph, nofp, narr, "nofp", d / "nofp.html", rejects=bad_fields)
     assemble(graph, nofp, narr, "nofp", d / "nofp-prev.html", previous=previous, rejects=bad_fields)
-    return {"xss": str(d / "xss.html"), "nofp": str(d / "nofp.html"), "nofpPrev": str(d / "nofp-prev.html")}
+    # The words of a PR (its description quoted in claims, a plan's items) are data: a claim, a risk, and a list item that quote markup
+    # stay text, a claim whose state is markup gets no chip (validate.py rejects it), and the copied PR description escapes `<`.
+    evil = html.escape(IMG, quote=False)
+    claims = d / "claims-narrative.html"
+    claims.write_text(
+        "<header><h1>Fixtures</h1></header>\n"
+        f'<section id="brief" data-toc="Brief"><h2>Brief</h2><ul class="brief-users"><li>{evil}</li></ul>\n'
+        f'<section id="claims" data-toc="Claims"><h3>Claims</h3><ul class="claims"><li data-claim="partly">"{evil}" <code>src/svc.ts:1</code></li>'
+        f'<li data-claim="{html.escape(IMG)}">{evil} with a state that is markup</li></ul></section>\n'
+        f'<section id="intent" data-toc="Intent"><h3>Not asked for</h3><ul class="extras"><li>{evil} <code>src/svc.ts:1</code></li></ul></section>\n'
+        f'<ol class="brief-risks"><li id="risk-1" class="sev-h"><span class="sev">High</span> {evil}</li></ol></section>\n<!-- review-map:graph -->\n', encoding="utf-8")
+    bad_claim = (*bad_fields, "data-claim=")
+    assemble(graph, diffs, claims, "claims xss", d / "claims-xss.html", rejects=bad_claim, extra=("--mode", "review"))
+    assemble(graph, diffs, claims, "intent xss", d / "intent-xss.html", rejects=bad_claim, extra=("--mode", "self"))
+    # A colleague's PR context is data too: a check name, workflow, and link, and a thread's author and comments that are markup or an
+    # unsafe link stay text on the page (a thread under its line, the CI block, the copied JSON). The graph's own bad fields are the
+    # ones validate.py rejects.
+    tip = git(repo, "rev-parse", "feat").strip()
+    evil = IMG.format("'ctx'")
+    context = d / "context-X.json"
+    context.write_text(json.dumps({
+        "schema": 1, "key": "X", "url": "https://github.com/acme/items/pull/1", "owner": "acme", "repo": "items", "number": 1, "title": evil, "body": evil,
+        "author": evil, "baseRefName": "main", "headRefOid": tip, "issues": [],
+        "checks": [{"name": evil, "workflow": evil, "state": "failed", "conclusion": "failure", "url": "javascript:window.__pwn=['check']"},
+                   {"name": "http only", "workflow": "", "state": "pending", "conclusion": "", "url": "http://example.com/x"},
+                   {"name": "ok " + evil, "workflow": "", "state": "passed", "conclusion": "success", "url": "https://example.com/ok"}],
+        "threads": [{"id": evil, "isResolved": False, "isOutdated": False, "path": "src/svc.ts", "line": 1, "startLine": None, "side": "RIGHT",
+                     "comments": [{"author": evil, "body": evil + "\n<script>window.__pwn=['thread']</script>", "url": "javascript:window.__pwn=['url']", "createdAt": evil},
+                                  {"author": "ok", "body": "fine", "url": "https://example.com/c1", "createdAt": "2026-11-02T10:00:00Z"}]}]}), encoding="utf-8")
+    ctx_narr = d / "context-narrative.html"
+    ctx_narr.write_text("<header><h1>Fixtures</h1></header>\n"
+                        f'<section id="brief" data-toc="Brief"><h2>Brief</h2><ol class="brief-risks"><li id="risk-1" class="sev-h"><span class="sev">High</span> {html.escape(evil, quote=False)}</li></ol></section>\n'
+                        "<!-- review-map:graph -->\n", encoding="utf-8")
+    assemble(graph, diffs, ctx_narr, "context xss", d / "context-xss.html", rejects=bad_fields, extra=("--mode", "review", "--context", f"X={context}"))
+    return {"xss": str(d / "xss.html"), "nofp": str(d / "nofp.html"), "nofpPrev": str(d / "nofp-prev.html"),
+            "claims": str(d / "claims-xss.html"), "intent": str(d / "intent-xss.html"), "context": str(d / "context-xss.html")}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1024,6 +1059,27 @@ REVIEW_NARRATIVE = re.sub(r'<h3>Decisions for you</h3>\s*<ol class="decisions">.
     "Brief sample", "Review sample")
 assert "data-chosen" in REVIEW_NARRATIVE
 
+# The brief of a colleague's change with its claims (assemble.py --mode review), and of your own with the intent lists (self): the
+# viewer's chips, the copied review and fix brief, and the PR description (Not tested, Verification) are read from these.
+CLAIMS_BLOCK = """<section id="claims" data-toc="Claims"><h3>Claims</h3><ul class="claims">
+    <li data-claim="verified">"Sessions are checked per clinic" <code>src/auth/session.ts:5-9</code></li>
+    <li data-claim="partly">"Retries are bounded": only the loader <code>src/api/items.ts:3-6</code></li>
+    <li data-claim="missing">"Old exports still work": searched <code>git grep export</code>, nothing</li></ul></section>
+  """
+INTENT_BLOCK = """<section id="intent" data-toc="Intent"><h3>Not asked for</h3><ul class="extras">
+    <li>Debug output left in the item loader <code>src/api/items.ts:1-2</code></li><li>An unrelated rename of the list component</li></ul>
+    <h3>Planned but missing</h3><ul class="missing">
+    <li>Plan item 3, "retry on 502": nothing found by <code>git grep retry</code></li><li>The note for the new route <code>docs/notes.md:1-3</code></li></ul></section>
+  """
+VERIF_BLOCK = """<h3>Verification</h3><div class="tbl"><table class="verif"><thead><tr><th>PR</th><th>Tests</th></tr></thead>
+    <tbody><tr><td><span class="tag c-A">A</span></td><td class="v-ran">ran</td></tr><tr><td><span class="tag c-B">B</span></td><td class="v-not">not run</td></tr></tbody></table></div>
+</section>
+<footer>"""
+CLAIMS_NARRATIVE = REVIEW_NARRATIVE.replace("<h3>Contracts</h3>", CLAIMS_BLOCK + "<h3>Contracts</h3>", 1).replace("Review sample", "Claims sample")
+INTENT_NARRATIVE = (BRIEF_NARRATIVE.replace("<h3>Contracts</h3>", INTENT_BLOCK + "<h3>Contracts</h3>", 1)
+                    .replace("</section>\n<footer>", VERIF_BLOCK, 1).replace("Brief sample", "Intent sample"))
+assert 'data-claim="partly"' in CLAIMS_NARRATIVE and 'class="missing"' in INTENT_NARRATIVE and 'class="verif"' in INTENT_NARRATIVE
+
 SMALL_NARRATIVE = """<header><h1>Small change</h1></header>
 <section id="brief" data-toc="Brief"><h2>Brief</h2><ul class="brief-users"><li>Items are listed sorted by name.</li></ul>
   <h3>Risks</h3><ol class="brief-risks"><li class="sev-m"><span class="sev">Medium</span> <span class="who tag c-S">S</span> Sorting is case-sensitive <code>src/sort.ts:2-3</code></li></ol></section>
@@ -1069,6 +1125,16 @@ def brief(d: Path) -> dict:
                   "src/sort.test.ts": "import { sort } from './sort';\ntest('sort', () => expect(sort(['b', 'a'])).toEqual(['a', 'b']));\n",
                   "src/index.ts": "export { sort } from './sort';\n"}, "S")
     small = page(small_dir, repo, [("S", "main...feat/s", "S #5")], "Small sample", narrative=SMALL_NARRATIVE)
+    (small_dir / "ids").mkdir()  # the same change with an id on its risk, so the page has a progress line and its buttons
+    (small_dir / "ids" / "narrative.html").write_text(SMALL_NARRATIVE.replace('<li class="sev-m">', '<li id="risk-1" class="sev-m">'), encoding="utf-8")
+    ids_graph = json.loads((small_dir / "graphs.json").read_text(encoding="utf-8"))
+    for node in ids_graph["prs"][0]["nodes"]:  # a role on one file and a note on another: "Where to start" says why
+        if node["path"] == "src/sort.ts":
+            node["role"] = "Sorts a copy by name"
+        if node["path"] == "src/index.ts":
+            node["note"] = "Re-exports <b>sort</b>"
+    (small_dir / "ids" / "graphs.json").write_text(json.dumps(ids_graph), encoding="utf-8")
+    assemble(small_dir / "ids" / "graphs.json", small_dir / "diffs.json", small_dir / "ids" / "narrative.html", "Small sample", small_dir / "ids" / "review.html")
     spot_dir = d / "spot"
     spot_dir.mkdir()
     repo = new_repo(spot_dir / "repo")
@@ -1108,7 +1174,13 @@ def brief(d: Path) -> dict:
     (review_dir / "spot" / "narrative.html").write_text(REVIEW_NARRATIVE, encoding="utf-8")
     assemble(spot_dir / "graphs.json", spot_dir / "diffs.json", review_dir / "spot" / "narrative.html", "Review sample", review_dir / "spot" / "review.html",
              extra=("--mode", "review"))
-    return {"page": str(large), "small": str(small), "spot": str(spot), "review": str(review_dir / "review.html")}
+    for name, narrative, mode in (("intent", INTENT_NARRATIVE, "self"), ("claims", CLAIMS_NARRATIVE, "review")):
+        (d / name).mkdir()
+        (d / name / "narrative.html").write_text(narrative, encoding="utf-8")
+        assemble(d / "graphs.json", d / "diffs.json", d / name / "narrative.html", f"{name.title()} sample", d / name / "review.html",
+                 extra=("--mode", mode, "--spot-check", "0"))
+    return {"page": str(large), "small": str(small), "spot": str(spot), "review": str(review_dir / "review.html"),
+            "intent": str(d / "intent" / "review.html"), "claims": str(d / "claims" / "review.html")}
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1173,7 +1245,81 @@ def screens(d: Path) -> dict:
     return out
 
 
-FIXTURES = {"stack": stack, "big": big, "hub": hub, "sfc": sfc, "addon": addon, "sec": sec, "plan": plan, "theme": theme, "brief": brief, "screens": screens}
+# ---------------------------------------------------------------------------------------------------------------------
+# github: a colleague's two stacked PRs with their PR contexts (what pr_context.py writes: CI checks and review threads), built with
+# assemble.py --mode review --context. A changes src/a.ts (lines 20 and 30 of 40); B deletes src/old.ts and adds src/c.ts. The threads
+# on A's a.ts: T1 open on the new line 20 (two comments, the first with markup and an unsafe link in them), T2 resolved, T3 outdated,
+# T4 open on the old line 20, T5 open on line 10, which the diff does not show; on B's old.ts T6 is open on the deleted file's line 2.
+# A's CI has a failed, a cancelled, and a pending check; B's all passed. "since.html" is the same page after a posted review: A's a.ts
+# changed since it, 2 commits.
+
+GITHUB_NARRATIVE = """<header><h1>GitHub sample</h1></header>
+<section id="brief" data-toc="Brief"><h2>Brief</h2><ul class="brief-users"><li>Items are paged.</li></ul>
+  <h3>Risks</h3><ol class="brief-risks">
+    <li id="risk-1" class="sev-h"><span class="sev">High</span> <span class="who tag c-A">A</span> Off by one in the page size <code>src/a.ts:20</code></li>
+    <li id="risk-2" class="sev-m"><span class="sev">Medium</span> <span class="who tag c-B">B</span> The old helper is gone <code>src/c.ts:1</code></li></ol></section>
+<!-- review-map:graph -->
+<section id="before-merging" data-toc="Before merging"><h2>Before merging</h2>
+  <h3>Author's choices</h3><ol class="decisions"><li id="dec-1"><span class="who tag c-A">A</span><p class="q">Page size 200?</p>
+    <p class="rec" data-chosen="200"><strong>Author chose:</strong> 200.</p></li></ol>
+  <h3>After merging</h3><ul class="after"><li>Nothing.</li></ul></section>
+<footer>x</footer>
+"""
+
+
+def github_context(key: str, number: int, tip: str, checks: list[dict], threads: list[dict]) -> dict:
+    return {"schema": 1, "key": key, "url": f"https://github.com/acme/items/pull/{number}", "owner": "acme", "repo": "items", "number": number,
+            "title": f"PR {key}", "body": "", "author": "colleague", "baseRefName": "main", "headRefOid": tip, "issues": [], "checks": checks, "threads": threads}
+
+
+def github_thread(thread_id: str, path: str, line: int | None, side: str, comments: list[tuple[str, str, str]], *, resolved: bool = False, outdated: bool = False) -> dict:
+    return {"id": thread_id, "isResolved": resolved, "isOutdated": outdated, "path": path, "line": line, "startLine": None, "side": side,
+            "comments": [{"author": a, "body": b, "url": u, "createdAt": "2026-11-02T10:00:00Z"} for a, b, u in comments]}
+
+
+def github(d: Path) -> dict:
+    repo = new_repo(d / "repo")
+    lines = [f"export const a{i} = {i};\n" for i in range(1, 41)]
+    commit(repo, {"README.md": "# x\n", "src/a.ts": "".join(lines), "src/old.ts": "".join(f"export const o{i} = {i};\n" for i in range(1, 11))}, "base")
+    git(repo, "checkout", "-q", "-b", "feat/a")
+    changed = "".join(lines).replace("a20 = 20", "a20 = 200")
+    commit(repo, {"src/a.ts": changed}, "A: first")
+    reviewed = git(repo, "rev-parse", "HEAD").strip()
+    commit(repo, {"src/a.ts": changed.replace("a30 = 30", "a30 = 300")}, "A: second")
+    tip_a = git(repo, "rev-parse", "HEAD").strip()
+    git(repo, "checkout", "-q", "-b", "feat/b")
+    git(repo, "rm", "-q", "src/old.ts")
+    commit(repo, {"src/c.ts": "export const c = 1;\n"}, "B")
+    tip_b = git(repo, "rev-parse", "HEAD").strip()
+    ok = {"workflow": "ci", "state": "passed", "conclusion": "success", "url": "https://ci.example.com/ok"}
+    checks_a = [{"name": "build", **ok}, {"name": "lint", "workflow": "ci", "state": "failed", "conclusion": "failure", "url": "https://ci.example.com/lint"},
+                {"name": "e2e", "workflow": "ci", "state": "failed", "conclusion": "cancelled", "url": "javascript:window.__pwn=1"},
+                {"name": "slow", "workflow": "ci", "state": "pending", "conclusion": "", "url": ""}]
+    link = "https://github.com/acme/items/pull/12#discussion_r"
+    threads_a = [
+        github_thread("T1", "src/a.ts", 20, "RIGHT", [(IMG.format("'author'"), IMG.format("'body'") + "\nWhy 200?", link + "1"), ("second", "Because.", "javascript:window.__pwn=2")]),
+        github_thread("T2", "src/a.ts", 21, "RIGHT", [("c", "fixed", link + "2")], resolved=True),
+        github_thread("T3", "src/a.ts", None, "RIGHT", [("c", "old code", link + "3")], outdated=True),
+        github_thread("T4", "src/a.ts", 20, "LEFT", [("c", "Was 20 used elsewhere?", link + "4")]),
+        github_thread("T5", "src/a.ts", 10, "RIGHT", [("c", "Not in the diff", link + "5")])]
+    threads_b = [github_thread("T6", "src/old.ts", 2, "LEFT", [("c", "Gone for good?", link + "6")])]
+    (d / "context-A.json").write_text(json.dumps(github_context("A", 12, tip_a, checks_a, threads_a)), encoding="utf-8")
+    (d / "context-B.json").write_text(json.dumps(github_context("B", 13, tip_b, [{"name": "build", **ok}], threads_b)), encoding="utf-8")
+    (d / "since-review.json").write_text(json.dumps({"A": {"sha": reviewed, "commits": 2, "files": ["src/a.ts"]}}), encoding="utf-8")
+    out = page(d, repo, [("A", "main...feat/a", "A #12"), ("B", "feat/a...feat/b", "B #13")], "GitHub sample", narrative=GITHUB_NARRATIVE,
+               assemble_extra=("--mode", "review", "--spot-check", "0", "--context", f"A={d / 'context-A.json'}", "--context", f"B={d / 'context-B.json'}"))
+    since = d / "since.html"
+    assemble(d / "graphs.json", d / "diffs.json", d / "narrative.html", "GitHub sample", since,
+             extra=("--mode", "review", "--spot-check", "0", "--context", f"A={d / 'context-A.json'}", "--context", f"B={d / 'context-B.json'}",
+                    "--since-review", d / "since-review.json"))
+    single = d / "single.html"  # only A has a context: one button, no PR name on it
+    assemble(d / "graphs.json", d / "diffs.json", d / "narrative.html", "GitHub sample", single, extra=("--mode", "review", "--spot-check", "0", "--context", f"A={d / 'context-A.json'}"))
+    (d / "tips.json").write_text(json.dumps({"tipA": tip_a, "tipB": tip_b, "reviewed": reviewed}), encoding="utf-8")
+    return {"page": str(out), "since": str(since), "single": str(single)}
+
+
+FIXTURES = {"stack": stack, "big": big, "hub": hub, "sfc": sfc, "addon": addon, "sec": sec, "plan": plan, "theme": theme, "brief": brief, "screens": screens,
+            "github": github}
 
 
 def main(argv: list[str]) -> None:
