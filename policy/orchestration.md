@@ -18,6 +18,13 @@
 - A host app such as T3 Code can run subagents on other harnesses and providers. Use its tools when the user turns on a preset with the `save-subscription` skill, or asks for another provider or model, a separate thread, or a child task in its own worktree.
 - Ask each subagent for a short result: what it found or did, check results, and file paths with line numbers. No code dumps or logs.
 
+## Specs and understanding
+
+- The user makes the decisions about what a feature is. Before a feature or design is specified, ask for the user's own brief and do not propose a solution first. Use the `spec-brief` skill.
+- Ask about gaps in the brief; offer options only when the user asks for them or the code limits the choice.
+- Build against the frozen spec. A departure from it stops the work and goes to the user.
+- Before the user signs a change off, check that they can explain it: `pr-review-map` asks 2–3 open questions, before the page for their own change and before the verdict for a colleague's. Skip it only when the user says so.
+
 ## Visuals
 
 - Leave out secondary labels and descriptions the reader does not need. Let the layout explain the content.

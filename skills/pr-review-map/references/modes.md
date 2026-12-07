@@ -12,6 +12,7 @@ are the same.
 | Gate | "Ready for review" / "Not ready:" | "Approve" / "Comment:" / "Request changes:" |
 | Copy buttons | "Copy fix brief" (for an agent), "Copy PR description" | "Copy review" (Markdown), "Copy for GitHub" (JSON, per PR with a context) |
 | Verification | the table you write (what ran) | a generated CI block (checks of the head commit), threads already on GitHub |
+| Understanding check | 2–3 open questions before the page; unexplained gaps go into the brief (`references/understanding-check.md`) | 2–3 open questions after reading, before the verdict; a gap the code causes becomes a question for the author |
 
 ## Detection (step 1)
 
@@ -75,7 +76,7 @@ The body is never edited without that confirmation, and never from text you have
 Outward-facing: it writes to somebody else's pull request. **Never post on your own initiative, and never without the user's
 explicit confirmation of what you showed them.**
 
-1. The user reviews on the page (verdicts, line / file / PR notes) and presses "Copy for GitHub" (one button per PR with a
+1. Run the understanding check first unless the user skipped it (`references/understanding-check.md`). The user reviews on the page (verdicts, line / file / PR notes) and presses "Copy for GitHub" (one button per PR with a
    context; "Copy review" stays the plain Markdown). It copies JSON `{schema: 1, prKey, tip, event, body, comments}`: `event` is
    `APPROVE`, `REQUEST_CHANGES`, or `COMMENT` from the gate ("Not ready" is a `COMMENT`); `body` is the Copy review Markdown without
    the line notes (file and PR notes stay in it); `comments` is one `{noteId, path, line, startLine?, side, body}` per line note

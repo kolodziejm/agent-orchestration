@@ -120,6 +120,10 @@ the whole change, never per PR, every part a one-liner, a part with nothing in i
     link). Leave out a list with no items.
   Neither list counts in the progress line. `validate.py` warns about claims on a `self` page and about `extras` or `missing`
   on a `review` page.
+- **Understanding gaps (`self`)**: after the intent block, only for gaps the owner could not explain back in the
+  understanding check: `<section id="understanding" data-toc="Understanding">` with `<h3>Understanding gaps</h3>` and
+  `<ul class="gaps">`, one `<li>` per gap (the question, then the `<code>path:start-end</code>` that answers it). It does not
+  count in the progress line (`references/understanding-check.md`).
 - **Contracts**: one table across the whole change, ordered by kind, a row per contract that changes. Kinds:
   migration/schema, route or public endpoint, API and generated types, config or env (name and default),
   auth/permissions, events/jobs/schedules. Columns: kind, what (the thing, with its value or default, not the
