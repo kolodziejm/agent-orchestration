@@ -144,7 +144,7 @@ or the intent check) and returns only a short summary. Read the summaries; open 
 section you are writing. A **small** change needs no fan-out: one change map, or read the diff
 yourself; tours, areas, and roles are optional. `review`: read the PR first with `scripts/pr_context.py`
 (text, CI, threads); `self`: write the user's plan to `$SCRATCH/intent.md`; give each map its path as
-`Context:` or `Intent:` (`references/modes.md`).
+`Context:` or `Intent:` (`references/modes.md`). Understanding check: `self` before the page, `review` before the verdict (`references/understanding-check.md`).
 
 ### 3. Build the graph data (one subagent)
 
