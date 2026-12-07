@@ -22,6 +22,13 @@
 
 - Leave out secondary labels and descriptions the reader does not need. Let the layout explain the content.
 
+## Explaining findings
+
+- Write risks, review findings, and questions in plain words that a reader new to the code understands. Say who is affected and what they see, not only which file or mechanism changes.
+- Give each one its concrete consequence. Write a question as the check, then "If not, …" with what happens: "Does the import retry after a timeout? If not, the file stays half imported and nobody is told."
+- Explain a term the reader may not know in a few words the first time, or use a plain word instead.
+- Put the `path:line` reference after the explanation, never in place of it.
+
 ## Browser checks
 
 - When the host app has its own browser or preview (for example T3 Code), use it to open and check pages, including to check your own changes. This rule is the user's standing request for browser work.
