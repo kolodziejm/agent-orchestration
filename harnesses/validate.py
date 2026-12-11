@@ -20,7 +20,7 @@ if str(HARNESSES_DIR) not in sys.path:
 from common import validate_capabilities, validate_profile
 
 ROOT = HARNESSES_DIR.parent
-VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh"}
+VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh", "antigravity"}
 SCHEMA_ERROR_LIMIT = 8
 
 
@@ -232,6 +232,7 @@ def validate_sources(evaluations_root: Path | None = None) -> int:
     roles = validate_routing(routing, source=routing_path, schema=policy_schema)
     profiles = []
     claude_profiles = []
+    antigravity_profiles = []
     for path in sorted((ROOT / "profiles").glob("*.toml")):
         profile = load_toml(path)
         validate_document(profile, profile_schema, source=path)
@@ -243,7 +244,7 @@ def validate_sources(evaluations_root: Path | None = None) -> int:
             path,
             set(roles),
             harness,
-            require_role_variants=harness in {"claude-code", "pi", "dsh"},
+            require_role_variants=harness in {"claude-code", "antigravity", "pi", "dsh"},
         )
         addendum = ROOT / "profiles" / profile["addendum"]
         if not addendum.is_file():
@@ -251,11 +252,18 @@ def validate_sources(evaluations_root: Path | None = None) -> int:
         profiles.append(profile["name"])
         if harness == "claude-code":
             claude_profiles.append(profile["name"])
+        if harness == "antigravity":
+            antigravity_profiles.append(profile["name"])
 
     if claude_profiles != ["claude"]:
         raise SystemExit(
             "Expected exactly one Claude Code profile named 'claude'; "
             f"found {claude_profiles!r}"
+        )
+    if antigravity_profiles != ["antigravity"]:
+        raise SystemExit(
+            "Expected exactly one Antigravity profile named 'antigravity'; "
+            f"found {antigravity_profiles!r}"
         )
     evaluation_count = validate_evaluations(
         evaluations_root or ROOT / "evaluations", set(profiles)

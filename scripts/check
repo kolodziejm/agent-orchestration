@@ -16,13 +16,14 @@ trap 'rm -rf "$TMP"' EXIT
 
 FIRST="$TMP/first"
 SECOND="$TMP/second"
-OUTPUTS=(opencode codex claude-code pi/hybrid pi/openai pi/deepseek pi/glm omp/hybrid omp/openai omp/deepseek omp/glm dsh)
+OUTPUTS=(opencode codex claude-code antigravity pi/hybrid pi/openai pi/deepseek pi/glm omp/hybrid omp/openai omp/deepseek omp/glm dsh)
 
 generate_all() {
   local root="$1"
   "$PYTHON" "$ROOT/harnesses/opencode/generate.py" --output "$root/opencode"
   "$PYTHON" "$ROOT/harnesses/codex/generate.py" --output "$root/codex" --profile openai
   "$PYTHON" "$ROOT/harnesses/claude-code/generate.py" --output "$root/claude-code"
+  "$PYTHON" "$ROOT/harnesses/antigravity/generate.py" --output "$root/antigravity"
   "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile hybrid --output "$root/pi/hybrid"
   "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile openai --output "$root/pi/openai"
   "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile deepseek --output "$root/pi/deepseek"

@@ -53,7 +53,7 @@ BASE_TOOLS = ["Read", "Grep", "Glob", "Bash"]
 EXTRA_TOOLS = {
     "design-partner": ["mcp__plugin_figma_figma"],
 }
-VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh"}
+VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh", "antigravity"}
 
 
 def load_toml(path: Path) -> dict:

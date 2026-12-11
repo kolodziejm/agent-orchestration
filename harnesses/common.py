@@ -33,6 +33,7 @@ HARNESS_SUPPORTED_EFFORTS = {
     "opencode": SUPPORTED_EFFORTS,
     "codex": frozenset({"low", "medium", "high", "max", "xhigh"}),
     "claude-code": frozenset({"low", "medium", "high", "max", "xhigh"}),
+    "antigravity": SUPPORTED_EFFORTS,
     "pi": SUPPORTED_EFFORTS,
     # The DeepSeek Harness DeepSeek route accepts off/low/high/max on every
     # pass-through model and the dsh adapter installs a role's effort on its
@@ -363,7 +364,7 @@ def validate_capabilities(role: str, config: dict, harness: str) -> None:
     if bash not in {"allow", "ask", "deny"}:
         raise SystemExit(f"Invalid bash capability for {role}: {bash!r}")
 
-    if harness in {"codex", "claude-code"} and bash == "deny":
+    if harness in {"codex", "claude-code", "antigravity"} and bash == "deny":
         # These roles are structurally read-only. Codex projects them to its
         # read-only sandbox and Claude Code omits Bash/Edit/Write. Keep the
         # exception narrow so an unsupported shell denial on another role is
@@ -544,6 +545,11 @@ def validate_profile(
     if harness == "claude-code" and primary_installable:
         raise SystemExit(
             "Claude Code cannot install the primary control plane; "
+            f"set primary_installable = false in {path}"
+        )
+    if harness == "antigravity" and primary_installable:
+        raise SystemExit(
+            "Antigravity cannot install the primary control plane; "
             f"set primary_installable = false in {path}"
         )
     if harness == "dsh" and primary_installable:

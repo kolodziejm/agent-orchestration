@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OUTPUT = ROOT / "build" / "opencode"
 TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 
-VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh"}
+VALID_HARNESSES = {"opencode", "codex", "claude-code", "pi", "dsh", "antigravity"}
 
 
 def load_toml(path: Path) -> dict:

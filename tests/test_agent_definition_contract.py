@@ -34,6 +34,7 @@ TARGETS = (
     ("opencode", "opencode", [], None),
     ("codex", "codex", ["--profile", "openai"], "openai"),
     ("claude-code", "claude-code", [], "claude"),
+    ("antigravity", "antigravity", [], "antigravity"),
     ("pi/hybrid", "pi", ["--profile", "hybrid"], "hybrid"),
     ("pi/openai", "pi", ["--profile", "openai"], "openai"),
     ("pi/deepseek", "pi", ["--profile", "deepseek"], "deepseek"),
@@ -51,6 +52,7 @@ AGENT_KEYS = {
     "opencode": {"description", "mode", "permission"},
     "codex": {"name", "description", "model", "model_reasoning_effort", "sandbox_mode"},
     "claude-code": {"name", "description", "tools", "model", "effort"},
+    "antigravity": {"name", "description", "subagent", "mainAgent", "model", "tools"},
     "pi": {
         "name",
         "description",
@@ -95,6 +97,7 @@ POLICY_ARTIFACT = {
     "opencode": "AGENTS.md",
     "codex": "AGENTS.md",
     "claude-code": "CLAUDE.md",
+    "antigravity": "rules/AGENTS.md",
     "pi": "AGENTS.md",
     "omp": "AGENTS.md",
 }
@@ -102,7 +105,7 @@ POLICY_ARTIFACT = {
 # The second exception: each repository skill file, copied to exactly its path below
 # `skills/` by every harness that has an Agent Skills directory. DeepSeek Harness is
 # absent on purpose, so any `SKILL.md` in its bundle stays forbidden.
-SKILL_HARNESSES = frozenset({"opencode", "codex", "claude-code", "pi", "omp"})
+SKILL_HARNESSES = frozenset({"opencode", "codex", "claude-code", "antigravity", "pi", "omp"})
 
 LANE_PATTERN = re.compile(r"^\s{12}- id: (lane-\S+)$", re.MULTILINE)
 
@@ -359,6 +362,8 @@ class AgentDefinitionContractTests(unittest.TestCase):
                     elif harness == "claude-code":
                         self.assertTrue(metadata["model"])
                         self.assertEqual(metadata["effort"], models[role]["variant"])
+                    elif harness == "antigravity":
+                        self.assertEqual(metadata["model"], models[role]["model"])
                     else:
                         self.assertTrue(metadata["model"])
                         self.assertEqual(metadata["thinking"], models[role]["variant"])

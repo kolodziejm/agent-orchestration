@@ -92,6 +92,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             ROOT / "harnesses" / "opencode" / "generate.py",
             ROOT / "harnesses" / "codex" / "generate.py",
             ROOT / "harnesses" / "claude-code" / "generate.py",
+            ROOT / "harnesses" / "antigravity" / "generate.py",
         )
 
         with tempfile.TemporaryDirectory() as directory:
@@ -99,7 +100,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             repo = root / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            for profile_name in ("openai", "claude", "dsh"):
+            for profile_name in ("openai", "claude", "antigravity", "dsh"):
                 profile = repo / "profiles" / f"{profile_name}.toml"
                 lines = profile.read_text().splitlines()
                 lines.remove(next(line for line in lines if line.startswith("effort =")))
@@ -127,7 +128,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             repo = root / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            for profile_name in ("openai", "claude", "dsh"):
+            for profile_name in ("openai", "claude", "antigravity", "dsh"):
                 profile = repo / "profiles" / f"{profile_name}.toml"
                 lines = profile.read_text().splitlines()
                 for index, line in enumerate(lines):
@@ -140,6 +141,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
                 ("opencode", ["harnesses/opencode/generate.py"]),
                 ("codex", ["harnesses/codex/generate.py", "--profile", "openai"]),
                 ("claude-code", ["harnesses/claude-code/generate.py"]),
+                ("antigravity", ["harnesses/antigravity/generate.py"]),
                 ("dsh", ["harnesses/dsh/generate.py", "--profile", "dsh"]),
             )
             for name, args in generators:

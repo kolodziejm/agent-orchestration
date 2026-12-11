@@ -1,0 +1,60 @@
+version = 1
+name = "antigravity"
+addendum = "antigravity.md"
+harness = "antigravity"
+
+[capabilities]
+native_vision = true
+primary_installable = false
+supported_variants = ["low", "medium", "high", "max", "xhigh"]
+
+[control_plane.primary]
+model = "gemini-4-carbon"
+effort = "high"
+
+[control_plane]
+small_model = "gemini-3.8-flash-low"
+
+[control_plane.builtins.build]
+model = "gemini-4-carbon"
+effort = "high"
+
+[control_plane.builtins.plan]
+model = "gemini-4-carbon"
+effort = "high"
+
+[models.worker]
+model = "flash"
+variant = "high"
+
+[models.worker-complex]
+model = "pro"
+variant = "high"
+
+[models.validator]
+model = "flash"
+variant = "medium"
+
+[models.debugger]
+model = "pro"
+variant = "high"
+
+[models.explorer]
+model = "flash"
+variant = "medium"
+
+[models.planner]
+model = "pro"
+variant = "high"
+
+[models.reviewer]
+model = "pro"
+variant = "high"
+
+[models.design-partner]
+model = "pro"
+variant = "medium"
+
+[models.ux-critic]
+model = "pro"
+variant = "medium"

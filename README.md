@@ -14,7 +14,7 @@ policy/routing.toml + policy/orchestration.md + profiles/*.toml + skills/
                   ↓
            harness generator
                   ↓
-OpenCode / Codex / Claude Code / Pi / OMP / DeepSeek Harness
+OpenCode / Codex / Claude Code / Antigravity / Pi / OMP / DeepSeek Harness
 ```
 
 ## Sources of truth
@@ -70,6 +70,7 @@ carries no instruction artifact and no skills.
 | `build/opencode/` | `agents/<role>.md` (description, mode, permissions), `profiles/<profile>/agent-routing.json` (per-role model/variant), `profiles/<profile>/control-plane.json`, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/codex/` | `agents/<role>.toml` (`model`, `model_reasoning_effort`, `sandbox_mode`), `control-plane.toml`, `AGENTS.md` policy section, `skills/<name>/` |
 | `build/claude-code/` | `agents/<role>.md` with the profile model and effort baked into frontmatter, `_shared/control-plane.md` intent note, `CLAUDE.md` policy section, `skills/<name>/`, `manifest.json` |
+| `build/antigravity/` | Antigravity plugin bundle: `plugin.json`, `agents/<role>.md` (`subagent: true`, `mainAgent: false`, native tool list, `flash`/`pro` model tier), `_shared/control-plane.md` intent note, `rules/AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/pi/{hybrid,openai,deepseek,glm}/` | `agents/<role>.md`, `_shared/control-plane.json`, `pi-<profile>` launcher, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/omp/{hybrid,openai,deepseek,glm}/` | `agents/<role>.md`, `config.yml` `modelRoles`, `AGENTS.md` policy section (not a manifest `files` claim), `skills/<name>/` (each file a manifest `files` claim), `manifest.json` |
 | `build/dsh/` | `patch/cordis.patch.yml` (one subagent lane per role carrying provider, model, and effort, with a tool filter for restricted roles), `_shared/control-plane.md`, `manifest.json` |
@@ -210,6 +211,19 @@ Copies `agents/<role>.md`, every `skills/<name>/` file, and the
 the policy section into `<target>/CLAUDE.md`. A
 managed section an earlier version of this installer wrote there is replaced in
 place, preserving operator-authored content outside the managed section.
+
+### Antigravity
+
+```bash
+./scripts/install-antigravity --dry-run
+./scripts/install-antigravity
+```
+
+Installs the generated Antigravity plugin (`plugin.json`, `agents/<role>.md`,
+every `skills/<name>/` file, and `_shared/control-plane.md`) into `<target>/`
+(default `~/.gemini/config/plugins/agent-orchestration`) and upserts the policy
+section into `<target>/rules/AGENTS.md`, preserving operator-authored content
+outside the managed section.
 
 ### Pi
 

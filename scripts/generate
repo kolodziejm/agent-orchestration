@@ -14,6 +14,7 @@ OUTPUT_ROOT="${1:-$ROOT/build}"
 "$PYTHON" "$ROOT/harnesses/opencode/generate.py" --output "$OUTPUT_ROOT/opencode"
 "$PYTHON" "$ROOT/harnesses/codex/generate.py" --output "$OUTPUT_ROOT/codex" --profile openai
 "$PYTHON" "$ROOT/harnesses/claude-code/generate.py" --output "$OUTPUT_ROOT/claude-code"
+"$PYTHON" "$ROOT/harnesses/antigravity/generate.py" --output "$OUTPUT_ROOT/antigravity"
 "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile hybrid --output "$OUTPUT_ROOT/pi/hybrid"
 "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile openai --output "$OUTPUT_ROOT/pi/openai"
 "$PYTHON" "$ROOT/harnesses/pi/generate.py" --profile deepseek --output "$OUTPUT_ROOT/pi/deepseek"
