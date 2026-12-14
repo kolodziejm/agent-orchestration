@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GENERATE = ROOT / "harnesses" / "codex" / "generate.py"
 ROUTING = ROOT / "policy" / "routing.toml"
-PROFILE = ROOT / "profiles" / "openai.toml"
+OPENAI_PROFILE = ROOT / "profiles" / "openai.toml"
 
 
 def build_temp_repo(destination: Path) -> Path:
@@ -32,9 +32,12 @@ def load_generator():
     return module
 
 
-def generate_snapshot(output: Path) -> None:
+def generate_snapshot(output: Path, *, profile: str | None = None) -> None:
+    command = [sys.executable, str(GENERATE), "--output", str(output)]
+    if profile is not None:
+        command.extend(["--profile", profile])
     result = subprocess.run(
-        [sys.executable, str(GENERATE), "--output", str(output), "--profile", "openai"],
+        command,
         cwd=ROOT,
         text=True,
         capture_output=True,
@@ -62,12 +65,12 @@ class CodexGenerateContractTests(unittest.TestCase):
         """REGRESSION CONTRACT: Codex receives the profile model, reasoning, and sandbox mapping; TEST LAYER: generator integration test."""
         with ROUTING.open("rb") as handle:
             routing = tomllib.load(handle)
-        with PROFILE.open("rb") as handle:
+        with OPENAI_PROFILE.open("rb") as handle:
             profile = tomllib.load(handle)
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "codex"
-            generate_snapshot(output)
+            generate_snapshot(output, profile="openai")
 
             for role, config in routing["roles"].items():
                 with (output / "agents" / f"{role}.toml").open("rb") as handle:
@@ -79,12 +82,13 @@ class CodexGenerateContractTests(unittest.TestCase):
                 self.assertEqual(agent["model"], model["model"].removeprefix("openai/"))
                 self.assertEqual(agent["model_reasoning_effort"], expected_effort)
                 self.assertEqual(agent["sandbox_mode"], expected_sandbox)
+                self.assertEqual(agent["developer_instructions"], config["description"])
 
     def test_snapshot_exports_the_openai_control_plane_for_codex_setup(self):
         """This test will fail when Codex output omits primary and built-in profile intent."""
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "codex"
-            generate_snapshot(output)
+            generate_snapshot(output, profile="openai")
 
             with (output / "control-plane.toml").open("rb") as handle:
                 control_plane = tomllib.load(handle)
@@ -100,30 +104,42 @@ class CodexGenerateContractTests(unittest.TestCase):
                 },
             )
 
-    def test_agent_files_carry_routing_keys_only(self):
-        """REGRESSION CONTRACT: Codex definitions are routing metadata, never prompt bodies; TEST LAYER: generated artifact contract test."""
-        with ROUTING.open("rb") as handle:
-            roles = tomllib.load(handle)["roles"]
-
+    def test_default_routes_primary_and_complex_work_to_astra_and_light_work_to_luna(self):
+        """This fails if the default Codex snapshot falls back to the shared OpenAI profile."""
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "codex"
             generate_snapshot(output)
 
-            for role in roles:
-                with (output / "agents" / f"{role}.toml").open("rb") as handle:
-                    agent = tomllib.load(handle)
-                self.assertEqual(
-                    set(agent),
-                    {
-                        "name",
-                        "description",
-                        "model",
-                        "model_reasoning_effort",
-                        "sandbox_mode",
+            primary = {"model": "gpt-6.3-astra", "effort": "medium"}
+            self.assertEqual(
+                tomllib.loads((output / "control-plane.toml").read_text()),
+                {
+                    "primary": primary,
+                    "small_model": "gpt-6-luna",
+                    "builtins": {
+                        "build": primary,
+                        "plan": {"model": "gpt-6.3-astra", "effort": "high"},
                     },
-                    role,
-                )
-                self.assertNotIn("developer_instructions", agent)
+                },
+            )
+            routes = {}
+            for path in (output / "agents").glob("*.toml"):
+                agent = tomllib.loads(path.read_text())
+                routes[path.stem] = (agent["model"], agent["model_reasoning_effort"])
+            self.assertEqual(
+                routes,
+                {
+                    "worker-complex": ("gpt-6.3-astra", "high"),
+                    "debugger": ("gpt-6.3-astra", "high"),
+                    "planner": ("gpt-6.3-astra", "high"),
+                    "reviewer": ("gpt-6.3-astra", "medium"),
+                    "explorer": ("gpt-6-luna", "medium"),
+                    "validator": ("gpt-6-luna", "medium"),
+                    "worker": ("gpt-6-luna", "high"),
+                    "design-partner": ("gpt-6-luna", "high"),
+                    "ux-critic": ("gpt-6-luna", "high"),
+                },
+            )
 
     def test_generation_is_deterministic(self):
         """REGRESSION CONTRACT: identical canonical inputs produce byte-identical Codex snapshots; TEST LAYER: generator integration test."""

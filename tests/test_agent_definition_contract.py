@@ -32,7 +32,7 @@ SKILLS = ROOT / "skills"
 # profile whose model/effort values must appear in the definitions.
 TARGETS = (
     ("opencode", "opencode", [], None),
-    ("codex", "codex", ["--profile", "openai"], "openai"),
+    ("codex", "codex", [], "codex"),
     ("claude-code", "claude-code", [], "claude"),
     ("antigravity", "antigravity", [], "antigravity"),
     ("pi/hybrid", "pi", ["--profile", "hybrid"], "hybrid"),
@@ -50,7 +50,7 @@ TARGETS = (
 # reintroduced delegation field or new policy surface.
 AGENT_KEYS = {
     "opencode": {"description", "mode", "permission"},
-    "codex": {"name", "description", "model", "model_reasoning_effort", "sandbox_mode"},
+    "codex": {"name", "description", "developer_instructions", "model", "model_reasoning_effort", "sandbox_mode"},
     "claude-code": {"name", "description", "tools", "model", "effort"},
     "antigravity": {"name", "description", "subagent", "mainAgent", "model", "tools"},
     "pi": {
@@ -327,17 +327,17 @@ class AgentDefinitionContractTests(unittest.TestCase):
                         self.assertIn("edit", metadata["permission"])
                         self.assertNotIn("task", metadata["permission"])
 
-    def test_codex_definitions_expose_model_and_effort_without_prompt_bytes(self):
-        """This test will fail when codex regains developer_instructions or loses routing."""
+    def test_codex_definitions_expose_routing_and_reuse_each_role_description(self):
+        """This fails if Codex instructions diverge from the canonical description or routing drifts."""
         root = self.outputs["codex"]
-        models = profile_models("openai")
-        for role in self.roles:
+        models = profile_models("codex")
+        for role, config in self.roles.items():
             with self.subTest(role=role):
-                text = (root / "agents" / f"{role}.toml").read_text()
-                self.assertNotIn("developer_instructions", text)
-                document = tomllib.loads(text)
+                document = load_toml(root / "agents" / f"{role}.toml")
                 self.assertEqual(set(document), AGENT_KEYS["codex"])
                 self.assertEqual(document["name"], role)
+                self.assertEqual(document["description"], config["description"])
+                self.assertEqual(document["developer_instructions"], config["description"])
                 self.assertEqual(
                     document["model"], models[role]["model"].removeprefix("openai/")
                 )

@@ -4,7 +4,7 @@ Harness-agnostic source of truth for agent and subagent definitions, their
 capability data, and the model/reasoning-effort routing used to generate
 per-harness configuration.
 
-This repository carries no role prompts. A generated bundle contains agent or
+This repository maintains no separate role prompts. A generated bundle contains agent or
 subagent definitions, the model and effort values each harness needs to run them,
 and, for every harness except DeepSeek Harness, one short orchestration policy for
 the harness's global instruction file and the repository's Agent Skills:
@@ -55,9 +55,10 @@ writing output.
 ## Generated output
 
 `./scripts/generate` writes every supported harness output into the untracked
-`build/` tree (`build/` and `generated/` are ignored). Agent bodies are empty: a
-bundle carries definitions and model/effort carriers, never a role prompt. Its one
-instruction artifact is the marker-wrapped `policy/orchestration.md`: `CLAUDE.md`
+`build/` tree (`build/` and `generated/` are ignored). Markdown agent bodies are
+empty. Codex reuses each role's canonical description verbatim for the required
+[`developer_instructions` field](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents).
+The global instruction artifact is the marker-wrapped `policy/orchestration.md` in `CLAUDE.md`
 for Claude Code and `AGENTS.md` for OpenCode, Codex, Pi, and OMP. The same five
 bundles carry each repository skill unchanged below `skills/<name>/`: its `SKILL.md`
 and every supporting file. A bundle manifest lists the skill names under `skills`
@@ -68,7 +69,7 @@ carries no instruction artifact and no skills.
 | Bundle | Contents |
 | --- | --- |
 | `build/opencode/` | `agents/<role>.md` (description, mode, permissions), `profiles/<profile>/agent-routing.json` (per-role model/variant), `profiles/<profile>/control-plane.json`, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
-| `build/codex/` | `agents/<role>.toml` (`model`, `model_reasoning_effort`, `sandbox_mode`), `control-plane.toml`, `AGENTS.md` policy section, `skills/<name>/` |
+| `build/codex/` | `agents/<role>.toml` (`name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort`, `sandbox_mode`), `control-plane.toml`, `AGENTS.md` policy section, `skills/<name>/` |
 | `build/claude-code/` | `agents/<role>.md` with the profile model and effort baked into frontmatter, `_shared/control-plane.md` intent note, `CLAUDE.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/antigravity/` | Antigravity plugin bundle: `plugin.json`, `agents/<role>.md` (`subagent: true`, `mainAgent: false`, native tool list, `flash`/`inherit` model tier), `_shared/control-plane.md` intent note, `rules/AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/pi/{hybrid,openai,deepseek,glm}/` | `agents/<role>.md`, `_shared/control-plane.json`, `pi-<profile>` launcher, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
@@ -282,17 +283,38 @@ cleanup, a managed section an earlier version wrote into `AGENTS.md` is stripped
 while operator-authored content outside the managed section is preserved.
 Generate a Windows bundle with `--shell pwsh`.
 
-### Codex (manual installation)
+### Codex and T3 Code (manual installation)
 
-Codex is generator-only: there is no `scripts/install-codex`, and nothing in this
-repository writes to `~/.codex`. Copy the generated files yourself:
+The generator defaults to `profiles/codex.toml`. Pass `--profile openai` to
+select the shared OpenAI profile used by other harnesses.
+
+| Model | Reasoning effort | Assignments |
+| --- | --- | --- |
+| `gpt-6.3-astra` | `medium` | Primary session, build, `reviewer` |
+| `gpt-6.3-astra` | `high` | plan, `worker-complex`, `debugger`, `planner` |
+| `gpt-6-luna` | `high` | `worker`, `design-partner`, `ux-critic` |
+| `gpt-6-luna` | `medium` | `explorer`, `validator` |
+
+The generated `control-plane.toml` records the intended defaults for reference.
+For the main session, set `model = "gpt-6.3-astra"` and
+`model_reasoning_effort = "medium"` at the top level of `~/.codex/config.toml`.
+In T3 Code, select Codex with Astra 6.3 and medium effort for the main thread.
+Use Codex's native subagents to apply the per-role settings.
+
+The generator leaves `~/.codex` untouched. To install just the nine agent
+definitions, back up any customized role files first. The copy asks before
+overwriting an existing definition.
 
 ```bash
 tmp_root="$(mktemp -d)"
-python3 harnesses/codex/generate.py --output "$tmp_root/codex" --profile openai
+python3 harnesses/codex/generate.py --output "$tmp_root/codex"
 mkdir -p ~/.codex/agents
-cp "$tmp_root/codex/agents/"*.toml ~/.codex/agents/
-cp "$tmp_root/codex/control-plane.toml" ~/.codex/
+cp -i "$tmp_root/codex/agents/"*.toml ~/.codex/agents/
+```
+
+To install the orchestration policy and skills as well, continue in the same shell.
+
+```bash
 [ -e ~/.codex/AGENTS.md ] || cp "$tmp_root/codex/AGENTS.md" ~/.codex/
 mkdir -p ~/.codex/skills
 cp -R "$tmp_root/codex/skills/." ~/.codex/skills/
@@ -306,14 +328,9 @@ copies each skill directory, `SKILL.md` and supporting files, into
 `~/.codex/skills/`, overwriting files of the same name and leaving every other skill
 there alone.
 
-**Manual cleanup when upgrading from an earlier version.** Because no installer
-manages Codex, nothing removes the artifacts an earlier version installed. Delete
-the previously installed policy text from `~/.codex/AGENTS.md` (remove the file too
-if it held only that text) and delete the old role TOML files under
-`~/.codex/agents/` before copying the new bundle. A skill this repository later
-drops or renames likewise stays in `~/.codex/skills/` until you delete its directory,
-and so does a supporting file a skill no longer carries.
-Nothing in this repository rewrites those files for you.
+**Manual cleanup when upgrading.** Review any roles, skills and supporting files
+retired since your previous installation. Remove only obsolete files installed
+from this repository. Preserve your custom agents, skills and instructions.
 
 ## Repository layout
 

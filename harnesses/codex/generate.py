@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # already-resolved, so a symlink swapped in at "build/codex" would
 # never hit the is_symlink() check below when --output is omitted.
 DEFAULT_OUTPUT = ROOT / "build" / "codex"
-DEFAULT_PROFILE = "openai"
+DEFAULT_PROFILE = "codex"
 TEMP_ROOT = Path(tempfile.gettempdir()).resolve()
 
 CODEX_MODEL_PREFIX = "openai/"
@@ -90,10 +90,13 @@ def toml_string(value: str) -> str:
 
 
 def generate_agent(role: str, role_config: dict, model_config: dict) -> str:
+    # Use one canonical description for selection and Codex's required instructions.
+    description = toml_string(role_config["description"])
     return "\n".join(
         [
             f"name = {toml_string(role)}",
-            f"description = {toml_string(role_config['description'])}",
+            f"description = {description}",
+            f"developer_instructions = {description}",
             f"model = {toml_string(codex_model(model_config['model']))}",
             f"model_reasoning_effort = {toml_string(reasoning_effort(model_config))}",
             f"sandbox_mode = {toml_string(sandbox_mode(role_config))}",

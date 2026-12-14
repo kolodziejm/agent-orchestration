@@ -1,0 +1,58 @@
+version = 1
+name = "codex"
+harness = "codex"
+addendum = "openai.md"
+
+[control_plane.primary]
+model = "openai/gpt-6.3-astra"
+effort = "medium"
+
+[control_plane]
+small_model = "openai/gpt-6-luna"
+
+[control_plane.builtins.build]
+model = "openai/gpt-6.3-astra"
+effort = "medium"
+
+[control_plane.builtins.plan]
+model = "openai/gpt-6.3-astra"
+effort = "high"
+
+[capabilities]
+supported_variants = ["low", "medium", "high", "max", "xhigh"]
+
+[models.worker]
+model = "openai/gpt-6-luna"
+variant = "high"
+
+[models.worker-complex]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.validator]
+model = "openai/gpt-6-luna"
+variant = "medium"
+
+[models.debugger]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.explorer]
+model = "openai/gpt-6-luna"
+variant = "medium"
+
+[models.planner]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.design-partner]
+model = "openai/gpt-6-luna"
+variant = "high"
+
+[models.reviewer]
+model = "openai/gpt-6.3-astra"
+variant = "medium"
+
+[models.ux-critic]
+model = "openai/gpt-6-luna"
+variant = "high"
