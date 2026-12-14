@@ -1,0 +1,63 @@
+version = 1
+name = "qwen-local"
+addendum = "qwen-local.md"
+
+[control_plane.primary]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+effort = "high"
+
+[control_plane]
+small_model = "lm-studio/qwen/qwen4-35b-a3b"
+
+[control_plane.builtins.build]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+effort = "high"
+
+[control_plane.builtins.plan]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+effort = "high"
+
+[route]
+provider_instance = "opencode"
+native = ["worker-complex", "debugger", "planner", "design-partner", "reviewer", "ux-critic"]
+
+[capabilities]
+native_vision = true
+primary_installable = true
+supported_variants = ["low", "medium", "high", "max", "xhigh"]
+
+[models.worker]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.worker-complex]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.validator]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.debugger]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.explorer]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "low"
+
+[models.planner]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.design-partner]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.reviewer]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"
+
+[models.ux-critic]
+model = "lm-studio/qwen/qwen4-35b-a3b"
+variant = "high"

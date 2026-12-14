@@ -59,5 +59,57 @@
         }
       }
     }
+  },
+  "pi-qwen-local": {
+    "providerInstanceId": "pi",
+    "roles": {
+      "worker": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": false,
+        "options": {
+          "variant": "high"
+        }
+      },
+      "validator": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": true,
+        "options": {
+          "variant": "high"
+        }
+      },
+      "explorer": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": true,
+        "options": {
+          "variant": "low"
+        }
+      }
+    }
+  },
+  "qwen-local": {
+    "providerInstanceId": "opencode",
+    "roles": {
+      "worker": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": false,
+        "options": {
+          "variant": "high"
+        }
+      },
+      "validator": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": true,
+        "options": {
+          "variant": "high"
+        }
+      },
+      "explorer": {
+        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "readOnly": true,
+        "options": {
+          "variant": "low"
+        }
+      }
+    }
   }
 }

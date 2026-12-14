@@ -211,7 +211,7 @@ class OpenCodeGenerateTests(unittest.TestCase):
         """An empty profile set would make the installer uninstall every managed profile."""
         with tempfile.TemporaryDirectory() as directory:
             repo = build_temp_repo(Path(directory) / "repo")
-            for name in ("openai.toml", "glm.toml"):
+            for name in ("openai.toml", "glm.toml", "qwen-local.toml"):
                 set_toml_top_level_key(repo / "profiles" / name, "harness", "codex")
             # profiles/claude.toml already declares harness = "claude-code".
 
