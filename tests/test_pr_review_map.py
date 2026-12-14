@@ -1457,6 +1457,37 @@ class ReviewMapRefreshTests(unittest.TestCase):
                 else:
                     self.assertNotIn('id="vd-pr"', page)
 
+    def test_a_risk_with_fixes_is_one_risk_in_the_progress_line_and_the_docs_and_strings_name_the_markup(self):
+        """This test will fail when the static progress line counts a risk's fix options (the `li[data-fix]` of its `details.risk-fixes`) as risks or decisions, when a page with such a risk fails validation, when the viewer stops offering one button per fix and storing the choice by label, or when the narrative reference, the change-map prompt, or either string catalog stops naming the fix markup."""
+        d = self.root / "risk-fixes"
+        shutil.copytree(self.scratch, d, ignore=shutil.ignore_patterns("review.html", "previous.json"))
+        narrative = d / "narrative.html"
+        narrative.write_text('<header><h1>Items</h1></header>\n<section id="brief" data-toc="Brief"><h2>Brief</h2><ol class="brief-risks">'
+                             '<li id="risk-1" class="sev-h"><span class="sev">High</span> Bad <code>src/a.ts:1-2</code>'
+                             '<details class="risk-fixes"><summary>Fixes (2)</summary><ul><li data-fix="Close" class="rec">Recommended: close it; costs a deploy.</li>'
+                             '<li data-fix="Warn">Warn only; costs nothing.</li></ul></details></li>'
+                             '<li id="risk-2" class="sev-m"><span class="sev">Medium</span> Meh <code>src/a.ts:3-4</code></li></ol></section>\n<!-- review-map:graph -->\n'
+                             '<section id="before-merging" data-toc="Before merging"><h2>Before merging</h2><ol class="decisions"><li id="dec-1"><p class="q">Q?</p></li></ol></section>\n', encoding="utf-8")
+        for lang, counts in (("en", "Risks 0/2 · Decisions 0/1"), ("pl", "Ryzyka 0/2 · Decyzje 0/1")):
+            run_script("assemble.py", "--graph", str(d / "graphs.json"), "--diffs", str(d / "diffs.json"), "--narrative", str(narrative), "--title", "Fixes",
+                       "--lang", lang, "--target", "local", "--out", str(d / "review.html"), "--mode", "self", "--no-manifest")
+            page = (d / "review.html").read_text(encoding="utf-8")
+            with self.subTest(lang=lang):
+                self.assertIn(f'<span class="pg-n" id="pg-n">{counts}</span>', page)
+                self.assertIn('<details class="risk-fixes">', page)
+                self.assertIn('data-fix="Close" class="rec"', page)
+                self.assertEqual(run_script("validate.py", str(d / "review.html"), check=False).returncode, 0)
+        viewer = (SKILL / "assets" / "viewer.html").read_text(encoding="utf-8")
+        for needle in ("details.risk-fixes [data-fix]", "'f:'+x.label", "verFixOpt", "ovKeysRiskFix"):
+            self.assertIn(needle, viewer)
+        strings = json.loads((SKILL / "assets" / "strings.json").read_text(encoding="utf-8"))
+        for lang in ("en", "pl"):
+            for key in ("verFixOpt", "ovKeysRiskFix", "ovKeysRiskPick"):
+                self.assertIn(key, strings[lang])
+        self.assertIn("{o}", strings["en"]["verFixOpt"])
+        for doc in ("references/narrative.md", "references/change-map-prompt.md", "references/modes.md", "SKILL.md"):
+            self.assertIn("risk-fixes" if doc != "references/modes.md" else "named fix", (SKILL / doc).read_text(encoding="utf-8"), doc)
+
     def test_pr_context_writes_the_pr_text_and_its_closing_issues_with_read_only_gh_calls(self):
         """This test will fail when pr_context.py stops writing {schema, key, url, owner, repo, number, title, body, author, baseRefName, headRefOid, issues, checks, threads}, calls gh for anything but `pr view`, `issue view`, and a GraphQL query, reads an issue of another repository from this one, reads one issue twice, keeps markup or instructions from the PR text as anything but text, or does not fail clearly (exit 1, a reason on stderr, no file) without gh, with a gh that errors, or with a PR it cannot parse; or when it accepts a key or a repository that gh could misread."""
         d = self.root / "pr-context"

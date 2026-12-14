@@ -1,0 +1,134 @@
+/* Guided review */
+.j-kicker,.j-caption,.j-source,.j-index,.j-progress{font-size:13px;font-weight:550;color:var(--sub)}
+.j-kicker,.j-premeta{display:flex;align-items:center;gap:12px;margin:0 0 16px}
+.j-kicker svg,.j-caption.purple,.j-focus svg{color:var(--brand)}
+.j-premeta .link{font-size:13px}
+.j-kicker span{color:var(--faint)}
+.j-source{font-weight:400;margin:6px 0 0}
+.j-start{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin-top:22px}
+.j-start .link{font-size:13px}
+.j-progress{margin:22px 10px 12px}
+.j-progress b{font-size:14px;color:var(--fg)}
+.j-progress .meter{height:4px}
+#side nav .j-nav{display:grid;grid-template-columns:14px 34px 1fr;gap:7px;padding:7px 8px 7px 11px;font-size:13px}
+#side nav .j-nav.active .navpr{color:inherit}
+#side .is-done svg,.j-tag.is-done{color:var(--green)}
+#side nav>details:first-of-type summary{font-weight:500}
+#side nav>details:first-of-type summary svg{height:15px;width:15px}
+#side .j-resume{width:100%;color:var(--brand)}
+.j-flow{display:flex;align-items:stretch;gap:8px;padding:16px 3px;background:radial-gradient(var(--line) 1px,transparent 1.15px) 0 0/14px 14px}
+.j-groups,.j-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:stretch;gap:12px;padding:10px 0}
+.j-group{display:grid;grid-template-columns:36px minmax(0,1fr);align-content:start;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:16px}
+.j-group h3{font-size:16px;line-height:1.35}
+.j-group p{font-size:14px;line-height:1.5;margin:5px 0 12px;color:var(--text)}
+.j-group .flex{gap:6px}
+.j-flow>svg,.j-delta>svg,.j-relations>svg{align-self:center;color:var(--sub)}
+.j-node,.j-layer{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:17px}
+.j-node{--ink:var(--brand);--paper:var(--tint)}
+.j-node:nth-of-type(2){--ink:var(--blue);--paper:var(--ice)}
+.j-node:nth-of-type(3){--ink:var(--amber);--paper:var(--sand)}
+.j-node:nth-of-type(4){--ink:var(--green);--paper:var(--mint)}
+.j-glyph{display:grid;place-items:center;background:var(--paper);color:var(--ink);height:34px;width:34px;border-radius:9px;margin-bottom:13px}
+.j-glyph svg{width:20px;height:20px}
+.j-node h3,.j-stage h3,.j-layer-title,.j-focus h3{font-size:16px;letter-spacing:-.02em;font-weight:620;line-height:1.32}
+.j-node p,.j-stage p,.j-delta p,.j-evidence p,.j-detail{font-size:14px;line-height:1.5;margin:6px 0 14px;color:var(--text)}
+.j-node .flex{margin-top:auto;gap:5px}
+.j-node .tag{padding:3px 6px}
+.j-aside{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--text);margin:4px 0 12px}
+.j-aside svg{color:var(--sub)}
+.j-aside .tag{margin:0 4px}
+.j-stage{display:flex;align-items:flex-start;gap:18px;padding:18px 22px}
+.j-stage+.j-stage,.j-graph details+details{border-top:1px solid var(--line)}
+.j-index{margin-top:1px;color:var(--brand);font-variant-numeric:tabular-nums}
+.j-tag{font-size:13px;line-height:1.45;color:var(--brand);padding:4px 8px;border-radius:5px;background:var(--sidebar);font-weight:540}
+.j-tag:hover{background:var(--tint)}
+.j-stage p{margin:4px 0 9px}
+.j-stage .flex{gap:7px}
+.j-delta{display:grid;grid-template-columns:1fr auto 1fr;gap:28px;background:var(--sidebar);border:1px solid var(--line);border-radius:11px;padding:18px 22px;margin-top:22px}
+.j-delta p{margin:5px 0 0}
+.j-caption{font-size:11px;letter-spacing:.07em;text-transform:uppercase;font-weight:650}
+.j-evidence{display:flex;align-items:baseline;gap:14px;font-size:14px;padding:18px 2px 0}
+.j-evidence b{flex:none}
+.j-evidence p{margin:0}
+.j-claims{margin-top:8px}
+.j-relations{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:17px 0}
+.j-relations>div:not(.j-current){flex:1;min-width:0}
+.j-relations>div:last-child{text-align:right}
+.j-relations>div:last-child .flex{justify-content:flex-end}
+.j-relations .flex{gap:6px;margin-top:7px}
+.j-current{background:var(--tint);border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);border-radius:8px;color:var(--brand);font-size:14px;font-weight:600;padding:10px 15px}
+.j-layers{margin-top:8px}
+.j-layer{width:100%;height:100%;min-height:110px;gap:6px;cursor:pointer}
+.j-layer:hover{border-color:var(--brand)}
+.j-detail{margin:0 0 8px}
+.j-file{display:flex;gap:6px;align-items:center;color:var(--brand);font-size:12px;font-weight:550;margin-top:auto;max-width:100%}
+.j-file svg{width:14px}
+.j-focus,.j-end,.j-summary{background:var(--sidebar);border-radius:10px;padding:18px 22px;margin-top:14px}
+.j-focus h3{display:flex;gap:9px;align-items:center}
+.j-focus ul{padding-left:22px;margin:10px 0 0;color:var(--text);font-size:14px}
+.j-focus li+li{margin-top:5px}
+.j-focus li::marker{color:var(--brand)}
+.j-end{margin-top:36px}
+.j-summary{margin:24px 0}
+.j-summary .flex{margin-top:10px;gap:8px 16px}
+.j-graph summary{display:block}
+.j-graph summary::-webkit-details-marker{display:none}
+.j-graph-row{display:flex;gap:12px;align-items:center;padding:15px 20px}
+.j-graph-row:hover{background:var(--sidebar)}
+.j-pid{flex:1}
+.j-from{color:var(--sub);font-weight:420}
+.j-graph details[open] svg:last-child:not(a svg){transform:rotate(90deg)}
+.j-inside{padding:0 20px 20px}
+#implementation{scroll-margin-top:12px}
+#implementation:focus{outline:none}
+#implementation>h2:first-child{margin-top:28px}
+@media(min-width:1200px){#content>article:has(.j-start){max-width:1050px}}
+@media(max-width:1190px){.j-node,.j-layer{padding:13px}.j-flow{gap:4px}.j-flow>svg{width:14px}}
+@media(max-width:880px){.j-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.j-flow>svg{display:none}.j-relations{flex-wrap:wrap}}
+@media(max-width:660px){
+.j-kicker{font-size:12px}
+.j-delta,.j-relations,.j-evidence{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+.j-delta,.j-focus,.j-stage,.j-end,.j-summary{padding:15px}
+.j-delta>svg,.j-relations>svg{transform:rotate(90deg);align-self:flex-start}
+.j-relations>div:last-child{text-align:left}
+.j-relations>div:last-child .flex{justify-content:flex-start}
+.j-flow,.j-layers{display:flex;flex-direction:column}
+.j-node{display:grid;grid-template-columns:34px 1fr;gap:5px 12px}
+.j-node h3,.j-node p,.j-node .flex{grid-column:2}
+.j-node .j-glyph{grid-row:1/4}
+.j-node p{margin:0 0 6px}
+.j-layer,.j-node{flex:auto}
+.j-start .small{width:100%}
+.j-graph-row{flex-wrap:wrap;gap:6px;padding:14px}
+.j-from{order:3;flex-basis:100%}
+.j-graph-row svg{width:16px}
+.j-evidence b{flex:auto}
+.j-end .actions .btn{width:100%}
+}
+.j-source .link{font-size:inherit}
+.j-source svg{height:13px;width:13px}
+.j-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.j-back{margin-bottom:20px}
+.j-nav span,.impl-step .between>div,.impl-step .bar>*,.impl-step,.impl-walkthrough,.issue .between>.link,.issue .between>.flex,.review-issue,.impl-scenario,.j-end .actions>*,.j-claims .claim>*{min-width:0;max-width:100%}
+.impl-step .between>div{flex:1}
+.impl-step h3{margin-top:5px}
+.impl-step .snip>.diff-scenarios{display:none}
+.impl-scenario .purple{color:var(--brand);margin-top:6px}
+#side footer .j-resume{justify-content:flex-start}
+#side footer .j-resume svg:last-child{margin-left:auto}
+@media(max-width:760px){
+ #top .crumb #menu svg{display:block!important}
+ #top .crumb #menu{margin-left:-8px}
+ .j-start .btn,.j-end .btn,.issue .link,.issue .btn,.sectionhead .btn,.impl-step .bar .mono{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .issue .link{display:flex;flex-wrap:wrap}
+ .impl-step .between{display:block}
+ #implementation .between>*{min-width:0;max-width:100%}
+ #implementation .line .mono{overflow-wrap:anywhere}
+ .j-layer{width:100%}
+}
+/* Confine long diff lines and their accessibility annotations to the scrolling pane. */
+.diff{position:relative;max-width:100%;min-width:0;overscroll-behavior-inline:contain}
+.diff .sr-only{inset:0 auto auto 0}
+.snip{width:100%;max-width:100%;min-width:0;contain:inline-size}
+.impl-walkthrough,.impl-step,#implementation,#content,#content>article{min-width:0;max-width:100%}
+#content>article{max-width:1120px}

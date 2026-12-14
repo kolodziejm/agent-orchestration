@@ -1,0 +1,38 @@
+.example-set{
+  --example-line:var(--line);
+  margin:18px 0 0;
+  background:var(--bg);
+  border:1px solid var(--example-line);
+  border-radius:11px;
+  overflow:hidden;
+  font-size:14px;
+}
+.example-top{padding:15px 19px 13px;background:var(--sidebar)}
+.example-heading{display:flex;align-items:baseline;gap:8px 11px;flex-wrap:wrap}
+.example-label,.example-field{font-size:11px;letter-spacing:.065em;font-weight:650;line-height:1.55;text-transform:uppercase;color:var(--sub)}
+.example-label{color:var(--brand)}
+.example-heading strong{font-size:15px;letter-spacing:-.012em}
+.example-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--example-line)}
+.example-pair>div{padding:13px 19px 15px}
+.example-pair>div+div{border-left:1px solid var(--example-line)}
+.example-pair>div+div .example-field{color:var(--brand)}
+.example-set p{margin:4px 0 0;line-height:1.5;overflow-wrap:anywhere}
+.example-set p code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--fg);font-size:.92em;white-space:break-spaces}
+.example-top p code{background:var(--bg)}
+.example-set details.example-more{margin:0;border-top:1px solid var(--example-line)}
+.example-more summary{display:flex;gap:7px;align-items:center;color:var(--brand);padding:10px 16px;font-size:13px;list-style:none}
+.example-more summary::-webkit-details-marker{display:none}
+.example-more summary svg{width:15px;height:15px;transition:transform .15s ease}
+.example-more[open] summary svg{transform:rotate(90deg)}
+.example-more summary:hover{background:var(--sidebar)}
+.example-more summary:focus-visible{outline-offset:-3px}
+.example-more .example-case{border-top:1px solid var(--example-line)}
+.issue .example-set{margin:15px 0}
+.example-set[data-example-kind="story"]{margin-bottom:20px}
+@media(max-width:680px){
+  .example-pair{grid-template-columns:minmax(0,1fr)}
+  .example-pair>div+div{border-left:none;border-top:1px solid var(--example-line)}
+  .example-top,.example-pair>div{padding:12px 14px}
+  .example-more summary{padding:10px 12px}
+  .example-heading{gap:4px 9px}
+}

@@ -634,6 +634,12 @@ details.b-more>summary{padding:8px 14px;font-weight:600;font-size:16px}
 .vd-b.v-fix[aria-pressed="true"]{background:var(--risk-bg);color:var(--risk-fg);border-color:var(--risk-fg)}
 .vd-b.v-q[aria-pressed="true"]{background:var(--warn-bg);color:var(--warn-fg);border-color:var(--warn-fg)}
 ol.brief-risks .vd{margin-left:auto;flex:0 1 auto}
+ol.brief-risks details.risk-fixes{flex:1 1 100%;margin:4px 0 0;border:0;background:none;font-size:14px}
+ol.brief-risks details.risk-fixes>summary{padding:2px 0;font-weight:600;font-size:13px;color:var(--muted)}
+ol.brief-risks .risk-fixes ul{margin:4px 0 0;padding-left:20px;display:grid;gap:4px}
+ol.brief-risks .risk-fixes li{max-width:none}
+ol.brief-risks .risk-fixes li.rec{font-weight:600}
+ol.brief-risks .risk-fixes .vd-picked{background:var(--ok-bg);color:var(--ok-fg);border-radius:6px;padding:2px 8px}
 .vd-row{margin:8px 0 0}
 .decisions .vd-picked{background:var(--ok-bg);color:var(--ok-fg);border-radius:6px;padding:2px 8px}
 .vd-ch{margin-left:6px;font-size:13px;font-weight:600;color:var(--ok-fg)}
@@ -3728,6 +3734,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     document.getElementById('g-texit').addEventListener('click',tourExit);
     /* [ and ] step, Esc exits, except while typing or in a note editor (whose Esc closes it first). */
     document.addEventListener('keydown',function(ev){
+      if(document.getElementById('classic-report')?.hidden)return;
       if(!TOUR||ovOn||ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey)return;
       var t=ev.target,tag=t&&t.tagName||'';
       if(t&&(t.isContentEditable||(t.closest&&t.closest('.nt-ed'))||tag==='TEXTAREA'||tag==='SELECT'||(tag==='INPUT'&&!/^(checkbox|radio|button)$/i.test(t.type||''))))return;
@@ -3761,7 +3768,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
      .who tag; a `data-side="old"` reference opens the old side) take their PR the same way. Each decision card (.decisions > li; also .risk-list > li of an older report) gets "Add as note": an issue note with the item's text, on the lines of its reference
      when it has exactly one (on the reference's file when those lines are outside the diff), else on the item's PR (the
      one its references share, else its .who tag's, else the open tab's); an item already noted is not added twice. */
-  var REF_LI='.decisions>li,.risk-list>li,.brief-risks>li,#brief table tbody tr,.b-list>li,.claims>li,.extras>li,.missing>li';
+  var REF_LI='.decisions>li,.risk-list>li,.brief-risks>li,details.risk-fixes,#brief table tbody tr,.b-list>li,.claims>li,.extras>li,.missing>li';
   var PATHS=Object.create(null),REFS=[],REF_RE=/^(.+):(\d+)(?:\s*[-–]\s*(\d+))?$/,CONT_RE=/^:(\d+)(?:\s*[-–]\s*(\d+))?$/;
   data.prs.forEach(function(p){p.nodes.forEach(function(n){(own(DIFFS,n.id)||[]).forEach(function(f){var l=PATHS[f.path]||(PATHS[f.path]=[]);if(l.indexOf(p.key)<0)l.push(p.key);});});});
   function refPath(s){
@@ -3771,6 +3778,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     return n===1?hit:null;
   }
   function whoOf(li){
+    if(li&&li.matches&&li.matches('details.risk-fixes'))li=li.parentNode;
     var w=li&&(li.querySelector('.who')||(li.closest('.b-group')&&li.closest('.b-group').querySelector('.who'))),k=null;if(!w)return null;
     [].some.call(w.classList,function(c){var m=/^c-(.+)$/.exec(c);if(m&&(PR[m[1]]||PARENTS[m[1]]))k=m[1];return !!k;});
     var t=w.textContent.trim();return k||(PR[t]||PARENTS[t]?t:null);
@@ -3849,7 +3857,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     ready();
   });
   /* A risk's text for its note: without its PR tag (the note's place names the PR) and its own button, references with their full path. */
-  function itemText(li){var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-radd,.who,.g-rm,.vd,.vd-row'),function(b){b.parentNode.removeChild(b);});[].forEach.call(x.querySelectorAll('code[data-full]'),function(c){c.textContent=c.getAttribute('data-full');});return x.textContent.replace(/\s+/g,' ').trim();}
+  function itemText(li){var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-radd,.who,.g-rm,.vd,.vd-row,.risk-fixes'),function(b){b.parentNode.removeChild(b);});[].forEach.call(x.querySelectorAll('code[data-full]'),function(c){c.textContent=c.getAttribute('data-full');});return x.textContent.replace(/\s+/g,' ').trim();}
   function riskNote(li,btn){
     var text=itemText(li),who=whoOf(li),seen={},rs=[],n=null;
     REFS.forEach(function(r){var k=r.path+':'+r.a+'-'+r.b;if(r.li===li&&!seen[k]){seen[k]=1;rs.push(r);}});
@@ -3997,6 +4005,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   /* f opens or closes the workspace and m switches its left column (not while typing); Esc closes the drawer, then the
      workspace. A tour, a note editor, a line selection, and the View menu take their Esc first. */
   document.addEventListener('keydown',function(ev){
+    if(document.getElementById('classic-report')?.hidden)return;
     if(ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey)return;
     var t=ev.target,tag=t&&t.tagName||'';
     if(ev.key==='Escape'){
@@ -4013,6 +4022,11 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     if(wsOn){ev.preventDefault();wsExit();}else if(wsWide()&&cur){ev.preventDefault();wsEnter();}
   });
   window.addEventListener('resize',function(){if(wsOn){wsApply();wsFit();if(ovOn)rvLayout();}});
+  // A browser history jump can leave the graph workspace without using its close button.
+  window.addEventListener('review-map:scenarios',function(){
+    if(ovOn)ovClose(true);
+    else if(wsOn)wsExit('ov');
+  });
   if(WSQ&&WSQ.addEventListener)WSQ.addEventListener('change',function(){if(ovOn)rvLayout();else if(!WSQ.matches)wsExit(true);});
   window.addEventListener('hashchange',function(ev){if(location.hash==='#ws')wsEnter(String(ev&&ev.oldURL||'').split('#').length>1?'#'+String(ev.oldURL).split('#').slice(1).join('#'):'');});
   /* Review overlay. A code link in the brief (a risk, a contract), the reading budget, or a decision card opens the
@@ -4060,7 +4074,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     var x=li.cloneNode(true),sev=x.querySelector('.sev'),pre=sev?sev.textContent.trim()+' · ':'';
     if(k==='decision'){var q=x.querySelector('.q');return (q?q.textContent:'').replace(/\s+/g,' ').trim();}
     if(k==='contracts'){var td=x.querySelectorAll('td');return ((td[0]?td[0].textContent.trim()+' · ':'')+(td[1]?td[1].textContent:'')).replace(/\s+/g,' ').trim();}
-    [].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row'),function(e){e.parentNode.removeChild(e);});
+    [].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row,.risk-fixes'),function(e){e.parentNode.removeChild(e);});
     return pre+x.textContent.replace(/\(\s*\)/g,'').replace(/\s+/g,' ').trim();
   }
   function ovRange(it){return (it.a===it.b?String(it.a):it.a+'–'+it.b)+(it.side==='old'?' '+S.ovOld:'');}
@@ -4147,7 +4161,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     ovPrevB.setAttribute('aria-disabled',OV.i<=0?'true':'false');
     ovPrEl.textContent=prName(it.pr);ovPrEl.className='who tag c-'+it.pr;ovPrEl.style.setProperty('--c',prColor(it.pr));
     ovPathEl.textContent=it.path;ovRgEl.textContent=S.ovLines+' '+ovRange(it);ovWhyEl.textContent=it.why;
-    ovKeysEl.textContent=S.ovKeys+(it.vk==='risk'?' · '+S.ovKeysRisk:it.vk==='spot'?' · '+S.ovKeysSpot:'');
+    ovKeysEl.textContent=S.ovKeys+(it.vk==='risk'?' · '+(RF[it.vid]?(RF[it.vid].some(function(x){return x.rec;})?S.ovKeysRiskFix:S.ovKeysRiskPick):S.ovKeysRisk):it.vk==='spot'?' · '+S.ovKeysSpot:'');
     vdHead();
   }
   /* Open entry i: its PR's tab, its file's diff at the entry's lines (the old side for removed code) with the lines banded. */
@@ -4208,6 +4222,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   window.addEventListener('popstate',function(){if(ovSkip){ovSkip=false;return;}if(ovOn)ovClose(true);});
   /* Tab stays inside the dialog; j/k and [ ] move, x reads and goes on (not while typing or in a note editor). */
   document.addEventListener('keydown',function(ev){
+    if(document.getElementById('classic-report')?.hidden)return;
     if(!ovOn||ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey)return;
     var t=ev.target,tag=t&&t.tagName||'';
     if(ev.key==='Tab'){
@@ -4228,7 +4243,12 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   });
   /* Verdicts: the review ends in a decision. Each risk of the brief that has an id (<li id="risk-N">) takes OK, Needs fix,
      or Question (a three-button group on its row, and in the overlay's header when the entry is that risk; the keys o, n,
-     ? set it, only there and never while typing). Each decision card (<li id="dec-N">) takes one option (a button for each
+     ? set it, only there and never while typing). A risk with several fixes (a details.risk-fixes under its text with
+     two or more data-fix items; class rec marks the recommended one) takes OK, one button for each fix ("Fix: <label>",
+     the recommended one "Recommended: <label>"), or Question: the choice is stored as "f:<label>" (by label, so a
+     reordered list keeps it), counts as Needs fix everywhere (gate, progress, copies, which name the fix), and the key n
+     picks the recommended fix (nothing when none is marked); a stored ok, fix, or q stays valid. The fix items and
+     their code links belong to the detail, not to the risk's own text or links. Each decision card (<li id="dec-N">) takes one option (a button for each
      element with data-option: the "Recommended:" line and each alternative; none on the card gives "Decided") or
      Question; the chosen option is marked on the card and shown on the brief's decision line. Each spot-check file of
      the budget takes Routine or Not routine (o, n). Pressing the active button again clears it. Verdicts live in
@@ -4246,15 +4266,20 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
      Disagreements, then the notes). A string "<key>Rv" replaces "<key>" in that mode. */
   var RV=CFG.mode==='review',QV=RV?'question':'q';
   function MS(k){return RV&&S[k+'Rv']!==undefined?S[k+'Rv']:S[k];}
-  var VD=obj('verdicts'),VR=[],VDEC=[],VSP=[],vdReady=false,VDV={risk:['ok','fix','q'],spot:['ok','no'],dec:['agree','disagree','question']};
+  var VD=obj('verdicts'),VR=[],RF=Object.create(null),VDEC=[],VSP=[],vdReady=false,VDV={risk:['ok','fix','q'],spot:['ok','no'],dec:['agree','disagree','question']};
   var vdProgEl=document.getElementById('vd-prog'),vdCopyEl=document.getElementById('vd-copy'),vdTimer=null;
-  function vdLabel(k,v){return k==='spot'?(v==='ok'?S.spotOk:S.spotNo):v==='ok'?S.verOk:v==='fix'?S.verFix:S.verQ;}
+  function vdLabel(k,v){return k==='spot'?(v==='ok'?S.spotOk:S.spotNo):v==='ok'?S.verOk:v==='fix'?S.verFix:v.slice(0,2)==='f:'?fmt(S.verFixOpt,{o:v.slice(2)}):S.verQ;}
+  /* A risk verdict's kind: a named fix ("f:<label>") counts as 'fix', like the plain 'fix'. */
+  function vdKind(v){return v.slice(0,2)==='f:'?'fix':v;}
+  /* The named fixes of a risk (RF[id], two or more, else none): [{el,label,rec}]; the recommended one has class rec. */
+  function vdFixOf(id,v){var f=RF[id],l=v.slice(2);return f&&f.find(function(x){return x.label===l;});}
   function vdOf(id){return VDEC.find(function(d){return d.id===id;});}
   /* The stored verdict of an item, '' when none or when it no longer fits the page (an option that is gone). */
   function vdVal(k,id){
     var v=own(VD,id);if(typeof v!=='string')return '';
     if(k==='dec'&&RV)return VDV.dec.indexOf(v)>=0?v:'';
     if(k==='dec'){var d=vdOf(id),m=/^o(\d+)$/.exec(v);return v==='q'||v==='d'&&d&&!d.opts.length||m&&d&&+m[1]<d.opts.length?v:'';}
+    if(k==='risk'&&v.slice(0,2)==='f:')return vdFixOf(id,v)?v:'';
     return VDV[k]&&VDV[k].indexOf(v)>=0?v:'';
   }
   /* A verdict as a short word (the queue row's, the brief line's). */
@@ -4276,14 +4301,25 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   }
   function vdGroup(k,id,items){
     var g=document.createElement('span');g.className='vd';g.setAttribute('role','group');g.dataset.k=k;if(id)g.dataset.id=id;g.setAttribute('aria-label',S.verLabel);
-    items.forEach(function(x){var b=document.createElement('button');b.type='button';b.className='vd-b v-'+x[2];b.dataset.vd=x[0];b.textContent=x[1];b.setAttribute('aria-pressed','false');if(x[3])b.title=x[3];g.appendChild(b);});
+    vdFill(g,items);
     return g;
   }
-  function vdRiskGroup(id){return vdGroup('risk',id,[['ok',S.verOk,'ok'],['fix',S.verFix,'fix'],['q',S.verQ,'q']]);}
+  function vdFill(g,items){
+    g.textContent='';
+    items.forEach(function(x){var b=document.createElement('button');b.type='button';b.className='vd-b v-'+x[2];b.dataset.vd=x[0];b.textContent=x[1];b.setAttribute('aria-pressed','false');if(x[3])b.title=x[3];g.appendChild(b);});
+  }
+  /* A risk's buttons: OK, Needs fix, Question; with named fixes OK, one button for each fix ("Fix: <label>", the recommended one "Recommended: <label>"), Question. */
+  function vdRiskItems(id){
+    var f=RF[id];
+    return !f?[['ok',S.verOk,'ok'],['fix',S.verFix,'fix'],['q',S.verQ,'q']]
+      :[['ok',S.verOk,'ok']].concat(f.map(function(x){return ['f:'+x.label,fmt(x.rec?S.verOptRec:S.verFixOpt,{o:x.label}),'fix'];}),[['q',S.verQ,'q']]);
+  }
+  function vdRiskShape(id){return RF[id]?JSON.stringify(RF[id].map(function(x){return [x.label,x.rec];})):'';}
+  function vdRiskGroup(id){var g=vdGroup('risk',id,vdRiskItems(id));g.dataset.shape=vdRiskShape(id);return g;}
   function vdSpotGroup(id){return vdGroup('spot',id,[['ok',S.spotOk,'ok'],['no',S.spotNo,'fix']]);}
   /* The item's text without its chips, code links, and controls. */
   function vdText(li){
-    var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip'),function(e){e.parentNode.removeChild(e);});
+    var x=li.cloneNode(true);[].forEach.call(x.querySelectorAll('.g-rm,.g-ref,.who,.sev,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip,.risk-fixes'),function(e){e.parentNode.removeChild(e);});
     return x.textContent.replace(/\(\s*\)/g,'').replace(/\s+/g,' ').trim();
   }
   function vdRefs(li){
@@ -4294,7 +4330,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   /* Everything the viewer counts, from the DOM and the verdicts. */
   function vdStats(){
     var st={r:{n:VR.length,ok:0,fix:0,q:0},d:{n:VDEC.length,set:0,q:0,dis:0},s:{n:VSP.length,ok:0,no:0},m:{n:0,read:0}};
-    VR.forEach(function(li){var v=vdVal('risk',li.id);if(v)st.r[v]++;});
+    VR.forEach(function(li){var v=vdVal('risk',li.id);if(v)st.r[vdKind(v)]++;});
     VDEC.forEach(function(d){var v=vdVal('dec',d.id);if(v===QV)st.d.q++;else if(v==='disagree')st.d.dis++;else if(v)st.d.set++;});
     VSP.forEach(function(x){var v=vdVal('spot',x.key);if(v)st.s[v]++;});
     [].forEach.call(document.querySelectorAll('#budget .b-group[data-b="must"] .b-list>li'),function(li){st.m.n++;if(li.classList.contains('r-read'))st.m.read++;});
@@ -4306,7 +4342,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   }
   function vdJump(j){
     var el=null;
-    if(j==='fix'||j==='openRisk'||j==='question')el=VR.find(function(li){var v=vdVal('risk',li.id);return j==='fix'?v==='fix':j==='question'?v==='q':!v;});
+    if(j==='fix'||j==='openRisk'||j==='question')el=VR.find(function(li){var v=vdVal('risk',li.id);return j==='fix'?vdKind(v)==='fix':j==='question'?v==='q':!v;});
     if(!el&&j==='question'){var d=VDEC.find(function(x){return vdVal('dec',x.id)===QV;});el=d&&d.li;}
     if(j==='disagree'){var g=VDEC.find(function(x){return vdVal('dec',x.id)==='disagree';});el=g&&g.li;}
     if(j==='openDec'){var o=VDEC.find(function(x){return !vdVal('dec',x.id);});el=o&&o.li;}
@@ -4320,7 +4356,10 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   function vdSync(){
     if(!vdReady)return;
     [].forEach.call(document.querySelectorAll('.vd'),vdPaintGroup);
-    VR.forEach(function(li){li.dataset.vd=vdVal('risk',li.id);});
+    VR.forEach(function(li){
+      var v=vdVal('risk',li.id);li.dataset.vd=vdKind(v);
+      (RF[li.id]||[]).forEach(function(f){f.el.classList.toggle('vd-picked',v==='f:'+f.label);});
+    });
     VSP.forEach(function(x){x.li.dataset.vd=vdVal('spot',x.key);});
     VDEC.forEach(function(d){
       var v=vdVal('dec',d.id),m=/^o(\d+)$/.exec(v),i=m?+m[1]:-1;
@@ -4367,20 +4406,25 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     if(!vdOvBox)return;
     var it=ovOn&&OV?OV.items[OV.i]:null;
     vdOvR.hidden=!it||it.vk!=='risk';vdOvS.hidden=!it||it.vk!=='spot';
-    if(it&&it.vk){var g=it.vk==='risk'?vdOvR:vdOvS;g.dataset.id=it.vid;vdPaintGroup(g);}
+    if(it&&it.vk){
+      var g=it.vk==='risk'?vdOvR:vdOvS;g.dataset.id=it.vid;
+      if(it.vk==='risk'&&g.dataset.shape!==vdRiskShape(it.vid)){vdFill(g,vdRiskItems(it.vid));g.dataset.shape=vdRiskShape(it.vid);}
+      vdPaintGroup(g);
+    }
     vdOvBox.hidden=vdOvR.hidden&&vdOvS.hidden;
   }
   /* o, n, ? in the overlay: the verdict of a risk or spot-check entry. Reports whether the key meant anything here. */
   function ovVerdict(key){
     var it=ovOn&&OV?OV.items[OV.i]:null;if(!it||!it.vk)return false;
     var v=it.vk==='risk'?{o:'ok',n:'fix','?':'q'}[key]:{o:'ok',n:'no'}[key];
+    if(it.vk==='risk'&&key==='n'&&RF[it.vid]){var rc=RF[it.vid].find(function(x){return x.rec;});v=rc?'f:'+rc.label:'';}
     if(!v)return false;
     vdSet(it.vk,it.vid,v,false);return true;
   }
   /* Fix brief: Markdown for an agent or for PR comments; '' when there is nothing to say. */
   function fixBrief(only){
     var out=[],title=CFG.title||document.title||'',fix=[],qs=[],choice=[],ask=[],no=[],dis=[];
-    VR.forEach(function(li){var v=vdVal('risk',li.id);if(v==='fix')fix.push(li);else if(v==='q')qs.push(li);});
+    VR.forEach(function(li){var v=vdVal('risk',li.id);if(vdKind(v)==='fix')fix.push(li);else if(v==='q')qs.push(li);});
     VDEC.forEach(function(d){
       var v=vdVal('dec',d.id),q=d.li.querySelector('.q'),t=(q?q.textContent:vdText(d.li)).replace(/\s+/g,' ').trim(),w=whoOf(d.li),line=t+(w?' ('+prName(w)+')':'');
       if(v===QV)ask.push(line);
@@ -4396,7 +4440,9 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
       out.push('','## '+fmt(head,{n:list.length+extra.length}),'');
       list.forEach(function(li,i){
         var sev=li.querySelector('.sev'),w=whoOf(li);
+        var v=vdVal('risk',li.id);
         out.push((i+1)+'. '+(sev?'**'+sev.textContent.trim()+'**'+(w?' · ':' '):'')+(w?prName(w)+' ':'')+(sev||w?'— ':'')+vdText(li));
+        if(v.slice(0,2)==='f:')out.push('   - '+fmt(S.verFixOpt,{o:v.slice(2)}));
         vdRefs(li).forEach(function(r){out.push('   - '+mdCode(r));});
       });
       extra.forEach(function(t,i){out.push((list.length+i+1)+'. '+t);});
@@ -4438,7 +4484,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     (function walk(n){
       if(n.nodeType===3){out+=n.nodeValue.replace(/</g,'&lt;');return;}
       if(n.nodeType!==1||n.hidden||/^(?:SCRIPT|STYLE)$/.test(n.tagName))return;
-      if(n.matches('.g-rm,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip')||skip&&n.matches(skip))return;
+      if(n.matches('.g-rm,.g-radd,.vd,.vd-row,.vd-ch,.cl-chip,.risk-fixes')||skip&&n.matches(skip))return;
       if(n.classList.contains('g-ref')){var r=REFS.find(function(x){return x.el===n;});out+=mdCode(r?refText(r):n.textContent.trim());return;}
       if(n.tagName==='CODE'){out+=mdCode(n.textContent.trim());return;}
       var href=n.tagName==='A'?n.getAttribute('href')||'':'',start=out.length;
@@ -4472,8 +4518,9 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
     section(S.descSummary,items('#brief ul.brief-users>li','-'));
     var ct=document.querySelector('#brief table.contracts');if(ct)section(S.descContracts,mdTable(ct));
     section(S.descRisks,VR.map(function(li,i){
-      var sev=li.querySelector('.sev'),w=whoOf(li),t=mdInline(li,'.sev,.who');
-      return t?(i+1)+'. '+(sev?'**'+sev.textContent.trim()+'**'+(multi&&w?' · '+prName(w):'')+' — ':multi&&w?prName(w)+' — ':'')+t:'';
+      var sev=li.querySelector('.sev'),w=whoOf(li),t=mdInline(li,'.sev,.who'),v=vdVal('risk',li.id),fx=RF[li.id],rc=fx&&fx.find(function(x){return x.rec;}),ans='';
+      if(v.slice(0,2)==='f:')ans=v.slice(2);else if(rc&&v!=='ok')ans=fmt(S.descRecommended,{o:rc.label});
+      return t?(i+1)+'. '+(sev?'**'+sev.textContent.trim()+'**'+(multi&&w?' · '+prName(w):'')+' — ':multi&&w?prName(w)+' — ':'')+t+(ans?' → **'+mdLine(ans)+'**':''):'';
     }).filter(function(x){return x;}));
     section(S.descDecisions,VDEC.map(function(d){
       var q=d.li.querySelector('.q'),t=mdLine(q?q.textContent:vdText(d.li)),w=whoOf(d.li),v=vdVal('dec',d.id),rec=d.opts.find(function(o){return o.el.classList.contains('rec');}),ans='';
@@ -4545,7 +4592,18 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   /* The controls: on each risk row, each decision card, each spot-check row, and in the overlay's header. */
   [].forEach.call(document.querySelectorAll('#brief .brief-risks>li'),function(li){
     if(!RISK_ID.test(li.id)||gEl.contains(li))return;
-    VR.push(li);li.appendChild(vdRiskGroup(li.id));
+    var fx=[],seen={};
+    [].forEach.call(li.querySelectorAll('details.risk-fixes [data-fix]'),function(el){
+      var l=el.getAttribute('data-fix').trim()||trunc(vdText(el).replace(/^[^:]*:\s*/,''),40);
+      if(!l||seen[l])return;seen[l]=1;fx.push({el:el,label:l,rec:false});
+    });
+    if(fx.length>1){
+      var rc=fx.find(function(x){return x.el.classList.contains('rec');});if(rc)rc.rec=true;
+      RF[li.id]=fx;
+    }
+    VR.push(li);
+    var det=li.querySelector('details.risk-fixes'),grp=vdRiskGroup(li.id);
+    if(det&&det.parentNode===li)li.insertBefore(grp,det);else li.appendChild(grp);
   });
   [].forEach.call(document.querySelectorAll('.decisions>li'),function(li){
     if(!DEC_ID.test(li.id)||gEl.contains(li))return;
@@ -4787,6 +4845,7 @@ table.dt td.ovr{background-image:linear-gradient(var(--d-rng),var(--d-rng))}
   /* Keys, while the dialog is open and before anything else on the page sees them: Tab stays inside, Esc closes, the arrows move
      between pairs, b flips Before/After, s toggles side by side; every other plain key is kept from the page's own shortcuts. */
   window.addEventListener('keydown',function(ev){
+    if(document.getElementById('classic-report')?.hidden)return;
     if(!st.on||ev.ctrlKey||ev.metaKey||ev.altKey)return;
     var k=ev.key;
     ev.stopPropagation();

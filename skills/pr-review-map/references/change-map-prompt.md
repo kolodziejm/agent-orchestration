@@ -21,7 +21,7 @@ Repository path: <absolute path>
 Diff range: <base...tip | merge-base..tip>   (read it with `git diff <range>`, `git show <tip>:<path>`; never check out)
 Tip SHA: <sha>
 Earlier PRs in the stack (do not describe their files; mention where this PR calls into them): <keys and one-line purpose, or "none">
-Report language: <language of the final report, e.g. Polish>
+Report language: <English by default; another language only when the user explicitly requests it>
 Mode: <self | review>   (self: your own change, decisions are open for the owner; review: a colleague's, decisions are the author's choices)
 Context: <review mode: the path of $SCRATCH/context-<key>.json from scripts/pr_context.py, or "none">
 Intent: <self mode: the path of $SCRATCH/intent.md (the user's ask, the plan's items, an issue body), or "none">
@@ -36,6 +36,12 @@ Write the map to <scratch dir>/pr-<key>.md with exactly these sections:
    `git diff --shortstat`), and whether the branch contains merge commits
    (`git log --merges --oneline <range>`).
 2. Purpose: 2-4 sentences. What the PR adds or changes and why, in behavioral terms.
+   Identify the source of the goal, label any inference, and explain what depends on
+   this change. Supply a realistic example with synthetic inputs and what happens before
+   and after. Name the distinct responsibilities worth showing, each with a changed
+   file, and the questions a reviewer should check first. Use only as many as help.
+   For each risk or decision below give a concrete case, the possible outcome and the
+   check or tradeoff it reveals. Distinguish illustration from observed test results.
 3. Changes: the working input for the page's bullets, nested two levels at most. One
    item per change in behaviour or structure (a new route, a moved responsibility, a
    changed default, a new column), never one per file. Under it, the details a
@@ -65,9 +71,10 @@ Write the map to <scratch dir>/pr-<key>.md with exactly these sections:
    with the file that defines and the file that reads each.
 8. Tests: each test file, what it covers, notable gaps.
 9. Decisions and look-closely pointers. Two lists:
-   - Decisions (`self` mode, your own change: only the owner can make them): a product, risk, or rollout trade-off (a default
-     that changes, a behaviour users will notice that is arguably wrong, a step after the
-     merge that costs something). "Is this code correct?" is not a decision. For each: the
+   - Decisions (`self` mode, your own change: only the owner can make them): a product or rollout trade-off that is not a
+     risk of item 13 (a default that changes, a behaviour users will notice that is arguably wrong, a step after the
+     merge that costs something). A finding is a risk or a decision, never both: do not list here what you list in item 13.
+     "Is this code correct?" is not a decision. For each: the
      question in one sentence; a recommendation only if the diff or the code you read
      supports it, with that evidence (`path:start-end` or the fact), else "no
      recommendation: <what is missing>"; the alternatives with their consequence, one line
@@ -99,7 +106,10 @@ Write the map to <scratch dir>/pr-<key>.md with exactly these sections:
     Rank by the rubric the orchestrator uses across all PRs (`references/narrative.md`, "Risks"):
     high when the change is irreversible, reaches all users, touches security, or can lose data;
     medium when it reaches one group or is reversible by a deploy; low when it is local or
-    behind a flag. The code link opens the lines that carry the risk. Say what you verified.
+    behind a flag. The code link opens the lines that carry the risk. Say what you verified. When the risk can be fixed
+    in more than one way, put the ways on the risk instead of writing a decision that restates it: after the line, each fix
+    as `fix: <label, a word or two> — what it does — what it costs`, and mark the one you recommend with `recommended`
+    when the diff or the code supports it (none when it does not). Two fixes or more; a risk with one fix names it in its line.
 14. Never tested: gaps in what was verified that could cause harm, one line each: the stack was
     never run together, a platform or surface the PR touches that nobody ran (from item 10).
     Not "no test for X" for a change that is not risky.
@@ -148,11 +158,12 @@ Rules:
   changes (at most 3 bullets); one contracts table from every map's item 12, merged across the
   PRs and ordered by kind; the risks from every map's item 13, re-ranked together by the rubric
   into one list of at most 7 (not per PR; what does not make it stays as the PR's "Look closely"
-  and is not repeated); "Never tested" from item 14 and the verification gaps; one line per
+  and is not repeated; a risk's `fix:` lines become its `details.risk-fixes`, a `li[data-fix]` for each, and no decision
+  restates it); "Never tested" from item 14 and the verification gaps; one line per
   decision linking to its full entry. For a small change there is one map (or you read the
   diff yourself) and the brief is all the narrative besides "Before merging".
 - "Before merging": "Decisions for you" from the decision lists (keep only what the owner
-  alone decides, and only recommendations the evidence supports); in `review` mode "Author's choices" from the
+  alone decides and that is not already a risk of the brief, and only recommendations the evidence supports); in `review` mode "Author's choices" from the
   choice lists (the author's option marked `data-chosen`), "Look closely" under the
   owning PR's bullets from the pointer lists (at most three per PR, drop the rest), the
   verification table from the surfaces and from what you ran or read

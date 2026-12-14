@@ -68,7 +68,7 @@ pass manifest.check_pr (no leading "-", white space, or control characters), eve
 other value reaches the scripts as `--option=value` or is checked the same way, and
 the files it writes (graphs.json, diffs.json, the page, previous.json) must lie in
 SCRATCH_DIR unless --allow-outside is given. It still reads the inputs the manifest
-names (overlay, narrative, strings, template) wherever they are, so run it only on a
+names (overlay, narrative, scenarios, strings, template) wherever they are, so run it only on a
 manifest you or your own scripts wrote. Python 3 standard library only.
 """
 
@@ -153,12 +153,14 @@ def summary(before: dict[str, dict[str, str]], after: dict[str, dict[str, str]])
 
 def assemble_args(here: Path, section: dict, previous: Path | None) -> list[str]:
     """assemble.py's arguments, each as `--option=value` so no value can pass for an option."""
+    scenarios = text(section, "scenarios") if section.get("scenarios") is not None else None
     values = {"graph": manifest.resolve(here, section["graph"]), "diffs": manifest.resolve(here, section["diffs"]),
               "narrative": manifest.resolve(here, section["narrative"]), "title": text(section, "title"),
               "lang": text(section, "lang", "en"), "target": text(section, "target", "artifact"),
               "storage-key": text(section, "storageKey"), "out": manifest.resolve(here, section["out"]),
               "strings": manifest.resolve(here, section.get("strings")), "template": manifest.resolve(here, section.get("template")),
               "previous": previous, "spot-check": spot_check(section), "screens": screens_file(here, section),
+              "scenarios": manifest.resolve(here, scenarios),
               "mode": mode(section), "since-review": since_review_file(here)}
     return [f"--{name}={value}" for name, value in values.items() if value is not None] + [f"--context={key}={path}" for key, path in contexts_of(here, section)]
 
@@ -519,6 +521,9 @@ def main() -> int:
         print(f"changed since the previous version: {new + changed + removed} files ({new} new, {changed} changed, {removed} removed)")
     if moved:
         narrative = manifest.resolve(here, asm["narrative"])
+        if asm.get("scenarios"):
+            print(f"warning: recheck the explanations, recommendations, and test results in {asm['scenarios']} "
+                  "against the new tips before publishing")
         print(f"warning: the branches moved, so claims in {narrative.name} (file:line references, behaviour, verified "
               f"checks) may be outdated; update it, then run: python3 {Path(__file__).resolve()} {here} --assemble-only")
         for line in narrative_warnings(narrative, moved, ends):

@@ -3,7 +3,7 @@
 
 Usage:
   python3 assemble.py --graph graphs.json --diffs diffs.json --narrative narrative.html \\
-      --title "Review: …" --lang pl --out report.html \\
+      --title "Review: …" --lang en --out report.html [--scenarios scenarios.json] \\
       [--strings overrides.json] [--storage-key my-review] [--target artifact|local] \\
       [--template ../assets/viewer.html] [--previous previous.json] [--spot-check N] [--screens screens.json]
 
@@ -27,6 +27,10 @@ Both carry the theme switch (View › Theme: Auto, Light, Dark), applied before 
 first paint; on a theme change the viewer redraws the diagrams itself for --target
 local and, for --target artifact, only through a window.mermaid the host exposes.
 The target is in review-config as "target".
+
+--scenarios adds the English Understand / Explore / Review workspace to the same
+page as the full report. Its code references are resolved against this build's
+graph and diffs. The manifest keeps the input path for refresh.py.
 
 UI strings come from assets/strings.json for --lang, overridden key by key by
 --strings. JSON data is embedded in <script type="application/json"> blocks with
@@ -96,11 +100,14 @@ import attention  # noqa: E402
 import chunks  # noqa: E402
 import manifest  # noqa: E402
 import pr_context  # noqa: E402
+import scenarios  # noqa: E402
+import journey_assets  # noqa: E402
 import screens  # noqa: E402
 import tours  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_TEMPLATE = HERE.parent / "assets" / "viewer.html"
+SCENARIO_TEMPLATE = HERE.parent / "assets" / "scenarios.html"
 STRINGS_FILE = HERE.parent / "assets" / "strings.json"
 MARKER = "<!-- review-map:graph -->"
 PLACEHOLDER = re.compile(r"\{\{(S:[A-Za-z0-9_]+|[A-Z_]+)\}\}")
@@ -497,6 +504,27 @@ def screens_block(path: Path, graph: dict) -> str:
     return f'<script type="application/json" id="screens-data">{embed_json({"screens": entries})}</script>\n'
 
 
+def with_scenarios(template: str, values: dict, path: Path, graph: dict, diffs: dict, config: dict) -> str:
+    """Keep authored HTML and JSON out of template substitution, including any literal {{...}} in a diff."""
+    start = '<div class="wrap">'
+    end = '<script type="application/json" id="review-config">'
+    if not all(template.count(marker) == 1 for marker in (start, end, "{{DOC_END}}")):
+        raise SystemExit("--scenarios needs a viewer template with .wrap, review-config and {{DOC_END}}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        payload = scenarios.prepare(data, graph, diffs, config["title"], config["storageKey"], config["mode"])
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"--scenarios {path}: {error}") from error
+    doc_end = values["DOC_END"]
+    values["DOC_END"] = f'<script type="application/json" id="scenario-data">{embed_json(payload)}</script>\n'
+    if payload.get("journey"):
+        values["DOC_END"] += journey_assets.render(payload) + "\n"
+    else:
+        values["DOC_END"] += SCENARIO_TEMPLATE.read_text(encoding="utf-8") + "\n"
+    values["DOC_END"] += doc_end
+    return template.replace(start, '<div id="classic-report">\n' + start).replace(end, '</div>\n' + end)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--graph", required=True, type=Path)
@@ -513,6 +541,7 @@ def main() -> int:
     parser.add_argument("--spot-check", type=int, default=attention.SPOT_DEFAULT, metavar="N",
                         help=f"skim files of the spot-check sample, large changes only (default {attention.SPOT_DEFAULT}, 0 off, at most {attention.SPOT_MAX})")
     parser.add_argument("--screens", type=Path, help="screens.json: before/after screenshots to show in the brief (only when the user asked for them)")
+    parser.add_argument("--scenarios", type=Path, help="scenarios.json: English scenario walkthroughs and review decisions")
     parser.add_argument("--mode", choices=manifest.MODES, default="self",
                         help="self: your own change, decisions are yours to pick; review: a colleague's change, decisions are the author's choices "
                              "to agree or disagree with (default self)")
@@ -623,6 +652,8 @@ def main() -> int:
     template = args.template.read_text(encoding="utf-8")
     if args.screens and "{{SCREENS_BLOCK}}" not in template:
         raise SystemExit(f"--screens needs a template with a {{{{SCREENS_BLOCK}}}} placeholder; {args.template} has none")
+    if args.scenarios:
+        template = with_scenarios(template, values, args.scenarios, graph, diffs, config)
     page = PLACEHOLDER.sub(fill, template)
     args.out.write_text(page, encoding="utf-8")
     if not args.no_manifest:
@@ -631,6 +662,7 @@ def main() -> int:
             "narrative": manifest.stored(here, args.narrative), "title": args.title, "lang": args.lang,
             "strings": manifest.stored(here, args.strings), "storageKey": storage_key, "target": args.target,
             "mode": args.mode, "spotCheck": args.spot_check, "screens": manifest.stored(here, args.screens),
+            **({"scenarios": manifest.stored(here, args.scenarios)} if args.scenarios else {}),
             "contexts": [[key, manifest.stored(here, path)] for key, (path, _) in sorted(recorded.items())],
             "sinceReview": manifest.stored(here, args.since_review),
             "template": None if args.template.resolve() == DEFAULT_TEMPLATE else manifest.stored(here, args.template),

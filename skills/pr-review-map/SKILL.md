@@ -2,30 +2,35 @@
 name: pr-review-map
 description: >-
   Build an interactive HTML review map for a change of any size: one pull request, a
-  branch, or a stack of dependent pull requests, possibly across repositories. A brief
-  first (what changes for users, contract changes, ranked risks, what was never tested,
-  decisions), then, as the change grows, a reading budget, a per-PR graph of the changed
-  files and their real dependencies with a numbered reading order, a side-by-side diff
-  viewer, the merge order, the changes per PR, and what to check before merging. Use it when the
+  branch, or a stack of dependent pull requests, possibly across repositories. Start with
+  each PR’s intent and how it fits the whole change. Follow concrete examples and
+  scenarios into syntax-highlighted diffs. Review recommendations
+  with alternative actions and Markdown exports. Keep the detailed brief, dependency
+  graph, reading budget, and merge checks in the same page. Use it when the
   user wants to review, visualize, or understand a PR or a PR stack ("review map", "review report",
   "dependency graph of this diff", "how do I read these changes", "in what order should I read this
   diff", "where is the risk in this change"), and offer it after finishing a change that spans several PRs.
-compatibility: Requires git and python3 (standard library only) to build the data, node to validate the page, and read access to every repository in the stack. Publishes through the Claude Code Artifact tool when available, otherwise writes a local HTML file. The page loads highlight.js (plus any language file its diffs need, such as dockerfile or protobuf) and, for a local file, mermaid from cdnjs.
+metadata:
+  compatibility: Requires git and python3 (standard library only) to build the data, node to validate the page, and read access to every repository in the stack. Publishes through the Claude Code Artifact tool when available, otherwise writes a local HTML file. The guided view bundles highlight.js. The full report loads highlight.js (plus any language file its diffs need, such as dockerfile or protobuf) and, for a local file, mermaid from cdnjs.
 ---
 
 # PR review map
 
-A diff reads in GitHub's alphabetical file order and says nothing about where the risk
-is. This skill produces one page that gets the reader to the important parts first: a
-brief (what changes, which contracts move, the ranked risks, what was never tested, the
-decisions), then, as the change grows, a reading budget and a graph of where to start,
-what depends on what, and what to skip, each file's diff one click away. It has two
-modes: `self` (your own change, before review: decisions are yours to pick) and `review` (a
-colleague's change: decisions are the author's choices to agree with). Lead with the
-brief, keep prose short (no bullets that restate the graph or the diff), and never state
-anything you did not verify.
+Explain **each PR's intent and how it fits**. A single PR opens on its goal. For a stack,
+give the combined outcome and a starting PR. Trace concrete inputs through behavior,
+code and tests. Distinguish inferred intent, code evidence, sample cases and actual checks.
 
-## What the page contains
+Use English by default. Include **`journey.prs`** in every new English `scenarios.json`
+with changed lines (see `references/scenarios.md`). In `self`, export decisions and selected
+tasks. In `review`, check the author's claims and draft selected comments and a verdict
+locally. **Full report** keeps its own graph, verdicts and notes. Inputs without `journey`
+retain Understand / Explore / Review. Omit `--scenarios`
+for binary-only, mode-only or rename-only changes without changed lines, or when
+another language is requested. In those cases use the full report directly and set
+`--lang` to match the narrative (built-in `en` and `pl`, overrides via `--strings`).
+Existing manifests without scenario data still work.
+
+## Full report
 
 Keep this order. The viewer (`assets/viewer.html`) renders section 4, `assemble.py`
 generates sections 2 and 3; you author the rest as `narrative.html` (building blocks
@@ -38,15 +43,16 @@ and rules: `references/narrative.md`).
    each with severity, PR chip, and a link that opens the lines; what was never tested; one line per
    decision, linking to its card in Before merging. Code links here, in the budget, and on decision
    cards open a review overlay (that list as a queue, the diff banded; `j`/`k`, `x` reads, Esc
-   closes). **Verdicts** end the review: a risk (`id="risk-N"`) takes OK, Needs fix, or Question
-   (also in the overlay: `o`, `n`, `?`); a decision card (`dec-N`) takes one of its `data-option`s
-   or Question in `self`, Agree, Disagree, or Question in `review` (the author's option is
-   `data-chosen`); kept in localStorage by id. One generated progress line tops the brief ("Risks
-   5/7 · Decisions 3/5", then "Ready for review" or "Not ready:" in `self`; "Approve", "Comment:",
-   or "Request changes:" in `review`; counts jump to the item), beside "Copy fix brief" (what needs
-   a fix, the chosen options, the notes, as Markdown) and "Copy PR description" (the brief as a PR
-   body); in `review` "Copy review" and, with a PR context, "Copy for GitHub" (JSON to post). After the users line: `review` "Claims" checked against the PR
-   text, `self` "Not asked for" and "Planned but missing" against the intent (`references/modes.md`).
+   closes). **Verdicts** end the review: a risk (`id="risk-N"`) takes OK, Needs fix, or Question (overlay keys
+   `o`, `n`, `?`; a `details.risk-fixes` of fixes: OK, one fix, or Question); a decision card (`dec-N`)
+   takes one of its `data-option`s or Question in `self`, Agree, Disagree, or Question in `review` (the
+   author's option is `data-chosen`); kept in localStorage by id. One generated progress line tops the brief
+   ("Risks 5/7 · Decisions 3/5", then "Ready for review" or "Not ready:" in `self`; "Approve", "Comment:",
+   or "Request changes:" in `review`; counts jump to the item), beside "Copy fix brief" (what needs a fix,
+   the chosen options, the notes, as Markdown) and "Copy PR description" (the brief as a PR body); in
+   `review` "Copy review" and, with a PR context, "Copy for GitHub" (JSON to post). After the users line:
+   `review` "Claims" checked against the PR text, `self` "Not asked for" and "Planned but missing" against
+   the intent (`references/modes.md`).
 2. **Reading budget** (generated, large changes): "Read N of M changed lines (x%)", a bar of the
    four attention classes (must read, read, skim, skip), then the files to read by PR, risky first
    with why, each opening at its focus lines, then a **Spot-check** of 3 skim files picked from the
@@ -55,28 +61,13 @@ and rules: `references/narrative.md`).
 3. **Merge order** (generated from `graphs.json`): one line per PR with key, name, title, tip SHA,
    file count, +/−, its `summary` (overlay `summaries`), and a link to its section; a PR split into
    parts is one line with its parts under it.
-4. **Interactive reading graph** (the core). Per-PR tabs. Nodes are changed files; translations,
-   catalogs, deploy config, docs, and lockfiles collapse into one node each. Edges are real
-   dependencies: resolved imports (through barrels to the file that defines the name; type-only ones
-   dotted), PHP `use`, DI and routing bindings, test → subject, code → config it reads, HTTP calls
-   across services, and links to files of earlier PRs. Each changed file has an **attention** class
-   (mechanical, pattern, novel, risky; `build_graph.py` guesses it, the overlay decides), shown as a
-   chip and dimming mechanical rows; View › "Only what to read" keeps risky and novel files with
-   their step numbers. The page opens on the map; a **Steps** toggle (closed by default, kept) opens
-   the step list beside the detail panel and diff: one row per file in reading order (read checkbox,
-   step number, layer colour, chips), tests under their subject, a lane of arcs for the selected
-   file's links; files of earlier PRs head the list, shared dependencies (`hub`) come next, "Group
-   by folder" or "by area" splits the rest. The order runs "from the entry point" or "from
-   dependencies" (each PR opens in the one `build_graph.py` recommends, `readFrom`). Selecting a
-   file shows its path, role, +/−, note, focus ranges, neighbourhood, and diff (side by side or
-   unified); the map opens above 40 core files on an overview of areas. **Review notes** go on a
-   line range, a file, or a PR (issue, question, suggestion, OK); "Copy notes" copies them as
-   Markdown with `path:start-end` references. **After a refresh** (step 7) a note follows moved
-   code, goes "stale" or "file gone", and a banner clears the read marks of changed files. **Parts**
-   (step 1) show as grouped tabs. **Tours** (step 3) walk one flow; a file combined by hand in a
-   merge carries a ↯ mark. **View** holds the list and map options and **Theme** (Auto, Light,
-   Dark); ⤢, `f`, or `#ws` opens a full-window **workspace** (1100 px and wider). Read marks,
-   verdicts, and the chosen view persist in localStorage.
+4. **Interactive reading graph**. Per-PR tabs show changed files and verified dependencies,
+   grouping catalogs, translations, deploy config, docs and lockfiles. The overlay decides
+   attention (mechanical, pattern, novel, risky), reading order and focus ranges. Keep tests
+   near their subjects. The reader can switch between map and steps, inspect neighbours,
+   follow tours, and open side-by-side or unified diffs. The full-window workspace is `#ws`.
+   Review notes on lines, files or PRs export as Markdown. After refresh, notes follow moved
+   code or show as stale or missing. Read marks clear for changed files.
 5. **Architecture**: a mermaid flowchart, only when the PRs change how layers connect.
 6. **Request flow**: a mermaid sequence diagram when relevant, failure paths inside it
    (`alt`/`else`). One line of text at most around either diagram.
@@ -85,8 +76,8 @@ and rules: `references/narrative.md`).
    business rules are bullets with concrete values. Review pointers that are not risks of the brief
    follow in a collapsed "Look closely (n)", at most three per PR.
 8. **Before merging**: `self`: "Decisions for you" (only what the owner alone decides: question,
-   "Recommended:" with evidence or "No recommendation:", alternatives, code links); `review`:
-   "Author's choices" (question, the option the author chose, alternatives, your view); the
+   "Recommended:" with evidence or "No recommendation:", alternatives, code links; never a risk);
+   `review`: "Author's choices" (question, the author's option, alternatives, your view); the
    **verification table** (per PR: tested SHA, ran / not run / n/a; `review` with a PR context: the
    generated CI block instead, and the PR's open threads show in the diff), and "After merging".
 
@@ -97,9 +88,6 @@ and 400 lines; `large` is over 60 files, 3000 lines, or 3 PRs; else `medium`.
   map, budget, diagrams, or Changes per PR.
 - medium: + reading order, map, attention chips, "Only what to read".
 - large: + the reading budget and its spot-check.
-
-Write the narrative in the user's language. UI strings exist for `pl` and `en`
-(`assets/strings.json`); override keys or add a locale with `--strings`.
 
 ## Workflow
 
@@ -174,23 +162,31 @@ Fix every "mapped to no node" file in the overlay rather than dropping `--strict
 
 ### 5. Write the narrative
 
-Write `$SCRATCH/narrative.html` following `references/narrative.md`: the title header, the brief,
-the single `<!-- review-map:graph -->` line, then the relevant diagrams, the bullets per PR, and
-"Before merging" (a small change: header, brief, and "Before merging" only). For the brief, merge
-the maps across all PRs: contracts into one table, risks re-ranked by the rubric (at most 7, each
-`<li id="risk-N">`; the rest stay under "Look closely"), the harmful gaps, one line per decision (its
-card marks each option `data-option`, or in `review` the author's `data-chosen`), the claims or the
-intent lists. Do not write the budget, progress line, merge order, tips, file counts, or +/−:
-assemble.py generates them. Check each claim against the code at the tip (config semantics,
-defaults, status codes, flag behavior, deploy order); if you cannot verify it, say so or leave it
-out. Use `file:line` references, not code dumps.
+Write `$SCRATCH/scenarios.json` following `references/scenarios.md`. Use the change
+maps to author `journey.prs` in review order, one entry per graph key. Give each a goal,
+source, role in the stack, review questions and a worked example with sample values.
+Show only meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague.
+Group stories by behavior across PRs. Link steps to exact changed lines and tests to subjects.
+Give each finding a concrete example, consequence, recommendation where supported, alternatives
+and verification. On refresh keep IDs stable and recheck all claims, examples and anchors.
+
+Write `$SCRATCH/narrative.html` following `references/narrative.md`: the title header, the brief, the single
+`<!-- review-map:graph -->` line, then the relevant diagrams, the bullets per PR, and "Before merging" (a small
+change: header, brief, and "Before merging" only). For the brief, merge the maps across all PRs: contracts into
+one table, risks re-ranked by the rubric (at most 7, each `<li id="risk-N">`, with its fixes if several; the
+rest stay under "Look closely"), the harmful gaps, one line per decision (never a risk again; its card marks
+each option `data-option`, in `review` `data-chosen`), the claims or the intent lists. Do not write the budget,
+progress line, merge order, tips, file counts, or +/−: assemble.py generates them. Check each claim against the
+code at the tip (config semantics, defaults, status codes, flag behavior, deploy order); if you cannot verify
+it, say so or leave it out. Use `file:line` references, not code dumps.
 
 ### 6. Assemble and validate
 
 ```bash
 python3 $SKILL/scripts/assemble.py --graph $SCRATCH/graphs.json --diffs $SCRATCH/diffs.json \
-  --narrative $SCRATCH/narrative.html --title "<page title>" --lang pl [--mode review] [--context KEY=PATH] \
-  [--strings $SCRATCH/strings.json] [--spot-check N] [--screens $SCRATCH/screens.json] --target artifact --out $SCRATCH/review.html
+  --narrative $SCRATCH/narrative.html --title "<page title>" --lang en [--mode review] [--context KEY=PATH] \
+  --scenarios $SCRATCH/scenarios.json [--strings $SCRATCH/strings.json] [--spot-check N] \
+  [--screens $SCRATCH/screens.json] --target artifact --out $SCRATCH/review.html
 python3 $SKILL/scripts/validate.py $SCRATCH/review.html
 ```
 

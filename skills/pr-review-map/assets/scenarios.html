@@ -1,0 +1,623 @@
+<div id="scenario-host"></div>
+<template id="scenario-template">
+<style>
+*{box-sizing:border-box}
+.shell{--ink:#121326;--body:#34364a;--dim:#61647a;--line:#dcdfea;--bg:white;--side:#f6f7fb;--hover:#eceef6;--primary:#4233d3;--accent:#4334c9;--tint:#e9e9ff;--green:#007d55;--red:#b62a48;--amber:#a25a00;--add:#e7f8ee;--del:#fff1f4;--w:clamp(240px,20vw,290px);--head:64px;color-scheme:light}
+.dark{--ink:#f7f7ff;--body:#dedfec;--dim:#abb0c9;--line:#34384b;--bg:#181a24;--side:#12141d;--hover:#262939;--accent:#afaaff;--tint:#312e58;--green:#60d7ac;--amber:#f6bd6d;--red:#ff9fa4;--add:#18392f;--del:#432831;color-scheme:dark}
+.shell{min-height:100vh;margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.012em;overflow-wrap:anywhere}
+button,a,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button,a{cursor:pointer;display:inline-flex;align-items:center;gap:10px;background:none;border:0;text-decoration:none;padding:0;text-align:left}
+button:hover,a:hover,summary:hover{color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+svg{display:block;width:20px;height:20px;flex-shrink:0}
+aside{position:fixed;inset:0 auto 0 0;width:var(--w);padding:0 12px;background:var(--side);overflow:auto;z-index:4}
+.brand{font-weight:730;font-size:21px;letter-spacing:-.04em;padding:22px 15px;display:flex;align-items:center;gap:14px}
+.brand svg{color:var(--accent);width:32px;height:32px}
+.project{display:flex;align-items:center;gap:15px;font-size:19px;padding:20px 6px;margin:0 10px;border-block:1px solid var(--line)}
+.project svg{height:25px;width:25px;color:var(--body)}
+small,.muted{color:var(--dim);font-size:14px}
+.project small{display:block;margin-top:3px}
+.caption{font-size:12px;letter-spacing:.065em;text-transform:uppercase;font-weight:650;color:var(--dim);margin:24px 12px 10px}
+aside a,.file{display:flex;width:100%;padding:10px 12px;gap:15px;border-radius:7px;margin:2px 0}
+aside a span{min-width:21px;color:var(--dim);font-variant-numeric:tabular-nums}
+aside a:hover,.file:hover,.icon:hover{background:var(--hover)}
+aside a.active,aside a.active span,.selected{background:var(--tint);color:var(--accent);font-weight:600}
+hr{border:none;border-top:1px solid var(--line);margin:26px 10px 0}
+header{height:var(--head);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2;display:flex;justify-content:center;align-items:center;background:var(--bg);gap:18px}
+header,main{margin-left:var(--w)}
+header a{position:relative;height:100%;font-size:16px;font-weight:500;gap:12px;padding:0 20px}
+header a svg{width:24px;height:24px}
+header a.active{color:var(--accent);font-weight:620}
+header a.active:after{content:"";position:absolute;inset:auto 0 0;height:4px;background:var(--accent);border-radius:4px 4px 0 0}
+.icon{padding:10px;border-radius:8px;position:absolute;right:20px}
+#menu,#veil{display:none}
+article{max-width:1070px;margin:auto;padding:clamp(36px,4vw,60px) clamp(28px,4vw,58px) 80px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,3.55vw,48px);font-weight:780;line-height:1.12;letter-spacing:-.05em}
+h2{font-size:26px;letter-spacing:-.035em;margin:36px 0 18px;font-weight:730;line-height:1.25}
+h3{font-size:19px;letter-spacing:-.025em}
+p{color:var(--body);line-height:1.62;margin:10px 0}
+.lead{font-size:18px;margin-top:15px}
+.box,details{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table{width:100%;border-spacing:0;text-align:left;color:var(--body)}
+td,th{padding:13px 18px;line-height:1.42;vertical-align:middle}
+th,.bar{background:var(--side);color:var(--dim);font-weight:600}
+td{border-top:1px solid var(--line)}
+td:first-child{width:22%;font-weight:620;color:var(--ink)}
+td+td{width:39%;border-left:1px solid var(--line)}
+.flow{display:flex;align-items:stretch;padding:32px 12px;background:radial-gradient(var(--line) 1px,transparent 1.2px) 0 0/16px 16px}
+.flow a{flex:1;min-width:0;--c:var(--accent);background:color-mix(in srgb,var(--c) 7%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 54%,var(--bg));padding:20px 16px;gap:14px;border-radius:12px;transition:transform .15s}
+.flow a:hover{transform:translateY(-3px);border-color:var(--c);color:var(--ink)}
+.flow a:nth-of-type(2){--c:var(--amber)}
+.flow a:nth-of-type(3){--c:var(--green)}
+.flow a:nth-of-type(4){--c:#668eda}
+.flow a svg{color:var(--c);width:34px;height:34px}
+.flow a span{min-width:0;hyphens:auto;border-left:1px solid color-mix(in srgb,var(--c) 35%,transparent);padding-left:14px;font-weight:640;line-height:1.3}
+.flow a small{display:block;font-weight:400;margin-top:5px;font-size:13px;color:var(--body)}
+.flow>svg{align-self:center;width:30px;margin:0 4px;height:27px;color:var(--dim)}
+.flow.parallel{gap:16px}.flow.many a{flex-direction:column;align-items:start;padding:14px}
+.flow.many span{padding:0;border:none}
+.actions,.bar,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.actions{margin-top:22px}
+.row,.bar{justify-content:space-between}
+.btn,input,select,textarea{background:var(--bg);padding:9px 14px;border:1px solid var(--line);border-radius:7px;min-width:0}
+.btn{font-weight:560}
+.primary,.primary:hover{color:white;background:var(--primary);border-color:transparent;padding:11px 18px;font-size:16px}
+.primary:hover{background:#3325bb}
+.link{color:var(--accent);font-weight:550}
+details{margin-top:16px}
+summary{padding:15px 18px;cursor:pointer;font-weight:610}
+.inside{padding:0 18px 16px}
+.bar{padding:12px 15px;font-size:13px}
+.bar span{flex:1}
+.code{overflow:auto;max-height:58vh;overscroll-behavior:contain}
+pre{margin:0;font:13px/1.65 Menlo,Consolas,monospace;width:max-content;min-width:100%;tab-size:4}
+pre div{padding-right:18px}
+pre i{display:inline-block;width:5ch;text-align:right;font-style:normal;color:var(--dim);user-select:none;margin-right:1ch}
+.plus{background:var(--add)}
+.minus{background:var(--del)}
+.hunk{background:var(--side);color:var(--dim)}
+.current{background:var(--tint);box-shadow:inset 4px 0 var(--accent);color:var(--ink)}
+.steps{display:flex;gap:6px;margin:24px 0 16px;flex-wrap:wrap}
+.steps a{border:1px solid var(--line);border-radius:6px;padding:7px 11px;font-size:14px}
+.annotation{border-left:3px solid var(--accent);padding:4px 18px;margin:22px 0}
+.annotation p{margin-bottom:0}
+.file{gap:10px;align-items:start;font-size:14px}
+.file small{font-size:12px;min-width:52px;padding-top:2px}
+.file span{flex:1}
+.file b,.green{color:var(--green)}
+.file em,.red{color:var(--red);font-style:normal}
+.issue{border-top:1px solid var(--line);padding:24px 0}
+.issue h3{margin-top:10px}
+.issue ul{color:var(--body);padding-left:21px}
+.issue li{margin-bottom:6px}
+textarea{width:100%;resize:vertical;margin-top:12px}
+#finder{flex:1}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);width:min(1060px,95vw);max-height:90dvh;border-radius:14px;padding:24px;overflow:auto}
+dialog::backdrop,#veil{background:#10132870}
+dialog .box{margin-top:18px}
+dialog .row{position:sticky;top:-24px;background:var(--bg);padding:12px 0;z-index:1}
+.shell:has(dialog[open]){overflow:hidden}
+@media(max-width:1210px){
+.flow a{flex-direction:column;align-items:start;padding:14px}
+.flow a span{border:0;padding:0}
+.flow>svg{width:20px}
+.flow{padding-inline:0}
+td,th{padding:12px}
+}
+@media(max-width:900px){
+.shell{--w:0px;--head:56px}
+aside{display:none;width:min(290px,86vw)}
+.open aside,.open #veil{display:block}
+#veil{position:fixed;inset:0;z-index:3}
+#menu{display:flex;left:8px;right:auto}
+.icon{right:8px}
+header{gap:5px}
+header a{padding:0 11px;font-size:15px}
+}
+@media(min-width:901px) and (max-width:1090px){.flow.many{flex-direction:column}.flow.many a{flex-direction:row;align-items:center}.flow.many>svg{transform:rotate(90deg)}}
+@media(max-width:710px){
+article{padding:30px 18px 60px}
+header a{padding:0 9px;font-size:14px}
+header a svg{display:none}
+.lead{font-size:16px}
+h2{font-size:23px;margin:28px 0 14px}
+.flow{flex-direction:column;padding:14px}
+.flow a,.flow.many a{flex-direction:row;align-items:center}
+.flow>svg{transform:rotate(90deg);height:24px}
+table,tbody,tr,td,td:first-child,td+td{display:block;width:100%}
+thead{display:none}
+td:first-child{background:var(--side)}
+tr:first-child td:first-child{border:0}
+td+td{border:0;padding:7px 12px;display:grid;grid-template-columns:78px 1fr;gap:6px}
+td+td:before{content:attr(data-label);font-size:13px;color:var(--dim)}
+td:last-child{padding-bottom:12px}
+.bar{gap:6px}
+.bar span{flex-basis:100%}
+dialog{padding:12px}
+dialog .row{top:-12px}
+.actions{gap:9px}
+.btn{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.issue{padding:30px 0}
+.issue h3{font-size:21px;line-height:1.32}
+.issue code{font: .91em Menlo,monospace;background:var(--hover);padding:1px 4px;border-radius:4px}
+.advice{--tone:var(--green);margin:18px 0 12px;border-left:3px solid var(--tone);border-radius:0 10px 10px 0;padding:16px 20px;background:color-mix(in srgb,var(--tone) 6%,var(--bg))}
+.product{--tone:var(--accent)}
+.unknown{--tone:var(--amber)}
+.advice .row{color:var(--tone);font-size:14px;gap:6px}
+.advice .row strong{display:flex;align-items:center;gap:7px}
+.advice p{margin:7px 0}
+.advice p:first-of-type{color:var(--ink)}
+.advice footer{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--dim);font-size:13px;margin-top:12px}
+.issue details{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.issue summary{padding:10px 0;font-size:14px}
+.issue .inside{padding:0 4px 12px}
+.choice{border-left:2px solid var(--line);padding-left:16px;margin:6px 0 17px}
+.choice:last-child{margin-bottom:0}
+.issue .actions,.review-tools{gap:8px;margin:15px 0 0;font-size:14px}
+.issue .btn,.review-tools .btn{font-size:14px;padding:8px 12px}
+.btn[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:var(--tint)}
+.issue .link{font-size:14px}
+.issue:has([aria-pressed=true]) .primary[aria-pressed=false]{background:var(--bg);color:var(--accent);border-color:var(--line)}
+.issue [aria-pressed=true]::before{content:"✓";font-weight:700}
+.issue .actions button:hover{border-color:var(--accent)}
+.issue .actions button{white-space:normal}
+.issue textarea:not(:placeholder-shown){min-height:75px}
+ .export-group{display:flex;align-items:stretch;gap:5px;max-width:100%}
+.export-group #copy{flex:1}
+#exports{position:relative;overflow:visible;margin:0;border:0;flex-shrink:0}
+#exports summary{display:flex;align-items:center;justify-content:center;list-style:none;padding:0 12px;height:100%;min-width:42px}
+#exports summary::-webkit-details-marker{display:none}
+#exports[open] summary{color:var(--accent);border-color:var(--accent)}
+.export-list{position:absolute;z-index:3;top:calc(100% + 6px);right:0;border:1px solid var(--line);border-radius:10px;padding:5px;background:var(--bg);box-shadow:0 8px 26px #14153222;width:min(254px,calc(100vw - 42px))}
+.export-list button{display:flex;width:100%;border-radius:6px;padding:10px 12px}
+.export-list button:hover,.export-list button:focus-visible{background:var(--hover)}
+#draft{height:clamp(170px,47dvh,580px);font:14px/1.6 Menlo,Consolas,monospace;background:var(--side);padding:16px}
+#draft+.actions{margin-top:10px}
+#restore-draft[hidden]{display:none}
+dialog button:disabled{opacity:.5;cursor:default}
+@media(max-width:540px){.export-group{width:100%}.export-group #copy{justify-content:center}#draft{height:36dvh;font-size:13px}}
+#save{overflow-wrap:anywhere}
+.issue textarea{margin-top:10px;font-size:14px;display:block}
+.issue textarea:focus{min-height:84px}
+.verdict{font-size:14px;color:var(--accent);margin-top:14px}
+.verdict:empty{display:none}
+.verdict button{text-decoration:underline}
+.meter{height:5px;border-radius:6px;overflow:hidden;background:var(--hover);margin:10px 0}
+.meter span{height:100%;display:block;background:var(--accent)}
+#totals{margin-top:22px}
+#counts{font-size:14px;color:var(--dim);display:flex;gap:5px 16px;flex-wrap:wrap}
+#counts b{color:var(--ink)}
+#save{font-size:13px;margin:8px 0 18px}
+#manual{font:14px/1.5 Menlo,monospace;height:50vh}
+@media(max-width:710px){.advice{padding:14px}.issue .btn{min-height:40px}.issue .actions{gap:7px}.issue h3{font-size:19px}}
+.flow.long{flex-direction:column}
+.flow.long a{align-items:center;flex-direction:row}
+.flow.long>svg{transform:rotate(90deg)}
+</style>
+<div class="shell">
+<div id="veil"></div>
+<aside id="side"></aside>
+<header></header>
+<main><article></article></main>
+<dialog aria-label="Code preview"></dialog>
+</div></template>
+<script>
+(()=>{
+const host=document.getElementById('scenario-host');
+const classic=document.getElementById('classic-report');
+const root=host.attachShadow({mode:'open'});
+root.append(document.getElementById('scenario-template').content.cloneNode(true));
+const shell=root.querySelector('.shell');
+const dataBlock=id=>JSON.parse(document.getElementById(id).textContent);
+const DATA=dataBlock('scenario-data');
+DATA.graph=dataBlock('graph-data');
+DATA.diffs=dataBlock('diff-data');
+const back=document.createElement('a');
+back.href='#understand/0/0';
+back.textContent='Return to scenarios';
+back.style.cssText='display:block;padding:16px;text-align:center;font-weight:600';
+classic.prepend(back);
+const baseTitle=document.title;
+const initialPadding=document.body.style.padding;
+
+
+
+const $=s=>root.querySelector(s), {stories,graph,diffs,review,verification}=DATA;
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const paths={
+ logo:'M2 7 12 2l10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+ branch:'M6 3v12m0 0c0-6 12 0 12-9 M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ book:'M12 5Q7 2 2 4v15q5-2 10 1 5-3 10-1V4q-5-2-10 1v15',
+ code:'m8 5-7 7 7 7m8-14 7 7-7 7',
+ chat:'M21 11a9 8 0 0 1-9 8q-2 0-4-.7L3 20l1.5-4A9 8 0 1 1 21 11z',
+ moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4',
+ menu:'M3 5h18M3 12h18M3 19h18',
+ file:'M5 2h9l5 5v15H5zM14 2v6h5',
+ chart:'M4 21V10m7 11V3m7 18V7',
+ arrow:'M3 12h18m-7-7 7 7-7 7',
+ back:'M21 12H3m7-7-7 7 7 7',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l5 3',
+ lock:'M5 10h14q2 0 2 2v8q0 2-2 2H5q-2 0-2-2v-8q0-2 2-2zM7 10V7a5 5 0 0 1 10 0v3',
+ check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 7-7',
+ phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2zM11 18h2',
+ card:'M2 5h20v14H2zM2 9h20M6 15h4',
+ bell:'M3 17h18l-2-4V9a7 7 0 0 0-14 0v4zM10 21h4',
+ x:'M5 5l14 14M5 19 19 5'
+};
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="'+(k==='logo'?'currentColor':'none')+'" stroke="currentColor" stroke-width="'+(k==='logo'?2.4:1.75)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
+const nodes=Object.create(null),files=[],edges=[...(graph.crossEdges||[])];
+for(const pr of graph.prs){
+ edges.push(...(pr.edges||[]));
+ for(const n of pr.nodes){
+  nodes[n.id]={...n,pr};
+  (diffs[n.id]||[]).forEach((f,i)=>files.push({id:n.id,i,path:f.path,pr:pr.key}));
+ }
+}
+const modal=$('dialog'), key='review-scenarios:'+DATA.storageKey;
+let prefs={},saved=true;
+try{const stored=JSON.parse(localStorage.getItem(key)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))prefs=stored}catch{saved=false}
+function save(){try{localStorage.setItem(key,JSON.stringify(prefs))}catch{saved=false}
+ if(!saved && $('#save'))$('#save').textContent='Local storage is unavailable. Your notes will be lost when you leave this page.'}
+let s,mode,step,story,search='',prFilter='',trail=[];
+const modes=['understand','explore','review'];
+const href=(m,i=s,j=0)=>'#'+m+'/'+i+'/'+j;
+const number=n=>String(n+1).padStart(2,'0');
+const button=(url,label,primary=false)=>'<a class="btn '+(primary?'primary':'')+'" href="'+url+'">'+label+'</a>';
+function theme(){
+ shell.classList.toggle('dark',!!prefs.dark);
+ $('#theme').innerHTML=icon(prefs.dark?'sun':'moon');
+ $('#theme').setAttribute('aria-label',prefs.dark?'Switch to light mode':'Switch to dark mode');
+}
+function render(){
+ const [route,a,b]=location.hash.slice(1).split('/');
+ const m=route||'understand';
+ const visible=!route||(a!==undefined&&[...modes,'overview','files','all','verification'].includes(m));
+ if(visible && !classic.hidden)window.dispatchEvent(new Event('review-map:scenarios'));
+ document.body.style.padding=visible?'0':initialPadding;
+ host.hidden=!visible;
+ classic.hidden=visible;
+ if(!visible){
+  if(modal.open)modal.close();
+  document.title=baseTitle;
+  requestAnimationFrame(()=>{window.dispatchEvent(new Event('resize'));if(m==='classic')window.scrollTo(0,0);else document.getElementById(m)?.scrollIntoView()});
+  return;
+ }
+ back.href=location.hash||'#understand/0/0';
+ mode=m;
+ s=stories[+a]?+a:0; story=stories[s];step=story.steps[+b]?+b:0;
+ if(modal.open)modal.close();
+ shell.classList.remove('open');
+ const active=t=>mode===t||t==='review'&&mode==='all'||t==='understand'&&mode==='overview'?'active':'';
+ $('#side').innerHTML='<div class="brand">'+icon('logo')+'Review map</div><a class="project" style="width:auto" href="#overview/0/0">'+icon('branch')+'<div><b>'+esc(DATA.title)+'</b><small>Overview · '+graph.prs.length+' PR'+(graph.prs.length===1?'':'s')+'</small></div></a><div class="caption">Scenarios</div>'+
+ stories.map((x,i)=>'<a class="'+(i===s&&modes.includes(mode)?'active':'')+'" href="'+href(modes.includes(mode)?mode:'understand',i)+'"><span>'+number(i)+'</span>'+esc(x.title)+'</a>').join('')+
+ '<hr><div class="caption">Tools</div>'+
+ [['files','file','All files'],['all','chat','Full review'],['verification','check','Verification']].map(([m,k,t])=>'<a class="'+active(m)+'" href="'+href(m,s,step)+'">'+icon(k)+t+'</a>').join('')+
+ '<a href="#classic">'+icon('chart')+'Full report</a>';
+ $('header').innerHTML='<button class="icon" id="menu" aria-label="Scenarios and tools" aria-controls="side" aria-expanded="false">'+icon('menu')+'</button>'+
+ modes.map((m,i)=>'<a href="'+href(m,s,step)+'" class="'+active(m)+'">'+icon(['book','code','chat'][i])+['Understand','Explore','Review'][i]+'</a>').join('')+'<button class="icon" id="theme"></button>';
+ theme();
+ $('article').innerHTML=({overview:overview,understand:understand,explore:walk,review:issues,all:issues,files:explore,verification:checks})[mode]();
+ document.title=$('h1').textContent+' · '+DATA.title;
+ if(mode==='files')filterFiles();
+ root.querySelectorAll('a.active').forEach(el=>el.setAttribute('aria-current','page'));
+ window.scrollTo(0,0);
+}
+function overview(){
+ return '<h1>'+esc(DATA.title)+'</h1><p class="lead">'+esc(DATA.overview)+'</p><h2>Where to start</h2>'+
+ [['5 min','Understand the main change','understand',0],['15 min','Trace the first scenario in code','explore',0],['30 min','Review risks and decisions','all',0]].map(([time,label,m,i])=>'<a class="file" href="'+href(m,i)+'"><small>'+time+'</small><span>'+label+'</span>'+icon('arrow')+'</a>').join('')+
+ '<p class="muted">Choose a starting point based on how much time you have. Times are estimates.</p><h2>Scenarios</h2>'+
+ stories.map((v,i)=>'<section class="issue"><a class="link" href="'+href('understand',i)+'">'+number(i)+' · '+esc(v.title)+icon('arrow')+'</a><p>'+esc(v.summary)+'</p></section>').join('');
+}
+function understand(){
+ const symbols=story.steps.map((x,i)=>i===0?'branch':i===story.steps.length-1?'check':'code');
+ return '<h1>'+esc(story.title)+'</h1><p class="lead">'+esc(story.summary)+'</p><h2>Before and after</h2><div class="box"><table><thead><tr><th>Area</th><th>Before</th><th>After</th></tr></thead><tbody>'+
+ story.rows.map(r=>'<tr>'+r.map((v,i)=>'<td data-label="'+['','Before','After'][i]+'">'+esc(v)+'</td>').join('')+'</tr>').join('')+
+ '</tbody></table></div><h2>How it works</h2><div class="flow '+(story.steps.length>4?'many long':story.steps.length>3?'many':'')+'">'+
+ story.steps.map((x,i)=>'<a href="'+href('explore',s,i)+'" title="View code · '+esc(nodes[x.node].pr.name)+'">'+icon(symbols[i]||'check')+'<span>'+esc(x.label)+'<small>'+esc(x.title)+'</small></span></a>').join(icon('arrow'))+
+ '</div><div class="actions">'+button(href('explore'),'Explore the code '+icon('arrow'),true)+'</div><h2>Why it matters</h2><p>'+esc(story.why)+'</p>'+
+ '<div class="actions">'+button(href('review'),'Review this scenario')+(s+1<stories.length?button(href('understand',s+1),esc(stories[s+1].title)+' '+icon('arrow')):'')+'</div>';
+}
+function codeBox(id,line,index=0,full=false,side='new'){
+ const f=diffs[id]?.[index],n=nodes[id];
+ if(!f?.diff)return '<p>No diff is available in the original report.</p>';
+ let old,now,target=-1;
+ const lines=(f.diff||'').split('\n').map((raw,i)=>{
+  const h=raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
+  if(h){old=+h[1];now=+h[2];return {raw,cl:'hunk'}}
+  if(old===undefined||!/^[-+ ]/.test(raw))return {raw,cl:'hunk'};
+  const a=raw[0]==='+'?'':old++,b=raw[0]==='-'?'':now++;
+  if(line&&(side==='old'?a:b)===line)target=i;
+  return {a,b,raw,cl:a===''?'plus':b===''?'minus':''};
+ });
+ const compact=!full&&target>=0;
+ const from=compact?Math.max(0,target-5):0;
+ return '<div class="box"><div class="bar"><b>'+esc(n.pr.name)+'</b><span>'+esc(f.path)+(line?':'+line:'')+'</span>'+
+ (compact?'<button class="link" data-node="'+esc(id)+'" data-index="'+index+'" data-side="'+side+'" data-line="'+line+'">Full diff</button>':'')+'</div><div class="code" tabindex="0"><pre>'+
+ lines.slice(from,compact?target+7:undefined).map((l,i)=>'<div class="'+(i+from===target?'current':l.cl)+'"><i>'+esc(l.a)+'</i><i>'+esc(l.b)+'</i>'+esc(l.raw)+'</div>').join('')+'</pre></div></div>';
+}
+function fileRow(id,i=0){
+ const n=nodes[id],path=diffs[id]?.[i]?.path||n.path||n.label;
+ return '<button class="file" data-node="'+esc(id)+'" data-index="'+i+'"><small>'+esc(n.pr.name)+'</small><span>'+esc(path)+'</span></button>';
+}
+function related(id){
+ const related=[...new Set(edges.flatMap(e=>e.from===id?[e.to]:e.to===id?[e.from]:[]))].filter(k=>nodes[k]);
+ return related.length?'<details><summary>Related files ('+related.length+')</summary><div class="inside">'+related.map(k=>fileRow(k)).join('')+'</div></details>':'';
+}
+function walk(){
+ const x=story.steps[step],last=step===story.steps.length-1;
+ return '<h1>'+esc(story.title)+'</h1><div class="steps">'+story.steps.map((v,i)=>'<a class="'+(i===step?'selected':'')+'" href="'+href('explore',s,i)+'">'+(i+1)+' · '+esc(v.label)+'</a>').join('')+
+ '</div><div class="annotation"><h3>'+esc(x.title)+'</h3><p>'+esc(x.body)+'</p></div>'+codeBox(x.node,x.line,x.index,false,x.side)+
+ '<div class="row actions">'+button(step?href('explore',s,step-1):href('understand'),icon('back')+(step?'Back':'Before and after'))+'<small>Step '+(step+1)+' of '+story.steps.length+'</small>'+button(last?href('review',s,step):href('explore',s,step+1),(last?'Review':'Next')+icon('arrow'),true)+'</div>'+
+ related(x.node)+(story.tests.length?'<details><summary>Related tests ('+story.tests.length+')</summary><div class="inside">'+story.tests.map(t=>fileRow(t.node,t.index)).join('')+'</div></details>':'');
+}
+
+
+
+const statusLabels={accept:'Accept recommendation',reject:'Reject recommendation',risk:'Accept risk',later:'Defer',question:'Ask a question'};
+const labels={accept:'Recommendations accepted',alt:'Alternatives selected',reject:'Recommendations rejected',risk:'Risks accepted',later:'Deferred',question:'Open questions'};
+function inline(v){return esc(v).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')}
+function valid(i,value){
+ const x=review[i];
+ if(!x||typeof value!=='string')return false;
+ if(value.startsWith('alt:'))return x.alternatives.some((a,j)=>value==='alt:'+j);
+ if(value==='accept'||value==='reject')return !!x.recommendation;
+ if(value==='risk')return x.kind==='Risk';
+ return ['question','later',''].includes(value);
+}
+// A decision must never approve a different action when options or findings move.
+function contextFor(x){
+ return JSON.stringify([x.ref,x.side,x.kind,x.title,x.body,x.type,x.when,x.recommendation,x.why,x.verify]);
+}
+function decision(i){
+ const x=review[i], prior=prefs['d:'+x.id];
+ if(!prior||prior.context!==contextFor(x))return '';
+ if(prior.option){
+  const j=x.alternatives.findIndex(a=>JSON.stringify(a)===prior.option);
+  return j<0?'':'alt:'+j;
+ }
+ return valid(i,prior.value)?prior.value:'';
+}
+function decide(i,value){
+ if(!valid(i,value))return;
+ const x=review[i],key='d:'+x.id;
+ if(!value)delete prefs[key];
+ else prefs[key]={value,context:contextFor(x),option:value.startsWith('alt:')?JSON.stringify(x.alternatives[Number(value.slice(4))]):null};
+ save();
+}
+function pick(i){
+ const d=decision(i),x=review[i];
+ if(d==='accept')return {action:x.recommendation,tradeoff:x.why,verify:x.verify};
+ if(d.startsWith('alt:'))return x.alternatives[Number(d.slice(4))];
+ return null;
+}
+function status(i){
+ const d=decision(i);
+ if(d.startsWith('alt:'))return 'Selected option '+(Number(d.slice(4))+1)+' · '+pick(i).action;
+ return ({accept:'Recommendation accepted',reject:'Recommendation rejected',risk:'Risk accepted',later:'Deferred',question:'Open question'})[d]||'Undecided';
+}
+function summaryCounts(){
+ const counts=Object.fromEntries(Object.keys(labels).map(k=>[k,0]));
+ let done=0;
+ review.forEach((x,i)=>{
+  const d=decision(i);if(!d)return;
+  counts[d.split(':')[0]]++;
+  if(d!=='question')done++;
+ });
+ return {counts,done};
+}
+function totals(){
+ const {counts,done}=summaryCounts(),n=review.length;
+ return '<div class="row"><b>'+(!n?'No findings':done===n?'Review complete':'Overall review progress')+'</b><small>'+done+' of '+n+' · '+(n-done)+' unresolved</small></div>'+
+ '<div class="meter"><span style="width:'+100*done/(n||1)+'%"></span></div>'+
+ '<div id="counts">'+Object.entries(counts).filter(([k,v])=>v).map(([k,v])=>'<span>'+labels[k]+' <b>'+v+'</b></span>').join('')+'</div>';
+}
+function actionButton(i,d,label,primary=false){
+ return '<button class="btn'+(primary?' primary':'')+'" data-item="'+i+'" data-choice="'+d+'" aria-pressed="'+(decision(i)===d)+'">'+esc(label)+'</button>';
+}
+function verdict(i){
+ const d=decision(i);
+ if(!d)return prefs['d:'+review[i].id]?'<small>This finding changed. Review it again before exporting instructions.</small>':'';
+ return '<b>'+inline(status(i))+'</b><button data-choice="" data-item="'+i+'">Clear decision</button>';
+}
+function issueCard(x,i){
+ const {kind,level,node,line,body,title,type,recommendation,when,why,verify,effort,codeChange,alternatives}=x;
+ const hasAdvice=!!recommendation;
+ const tone=type==='Technical'?'':type==='Product'?' product':' unknown';
+ return '<section class="issue" id="issue-'+i+'"><div class="row"><small class="'+(level==='High'?'red':'')+'">'+esc(kind)+(level?' · '+esc(level):'')+' · '+esc(nodes[node].pr.name)+'</small>'+
+ '<button class="link" data-node="'+esc(node)+'" data-index="'+x.index+'" data-side="'+x.side+'" data-line="'+line+'">'+icon('code')+esc(nodes[node].label)+':'+line+'</button></div>'+
+ '<h3>'+inline(title)+'</h3><p>'+inline(body)+'</p>'+
+ '<div class="advice'+tone+'"><div class="row"><strong>'+icon(hasAdvice?'branch':'chat')+(hasAdvice?'AI recommendation · '+esc(type):'Insufficient evidence to recommend an option')+'</strong><b>'+esc(when)+'</b></div>'+
+ (hasAdvice?'<p><strong>'+inline(recommendation)+'</strong></p>':'')+
+ '<p><b>'+(hasAdvice?'Why?':'What is missing?')+'</b> '+inline(why)+'</p>'+
+ '<footer><span>Effort · '+inline(effort)+'</span><span>Code changes · '+inline(codeChange)+'</span></footer></div>'+
+ (alternatives.length?'<details><summary>'+(hasAdvice?'Alternatives':'Available options')+' ('+alternatives.length+')</summary><div class="inside">'+
+ alternatives.map((a,j)=>'<div class="choice"><b>'+inline(a.action)+'</b><p>'+inline(a.tradeoff)+'</p><p><b>How to verify</b> '+inline(a.verify)+'</p>'+actionButton(i,'alt:'+j,'Choose option '+(j+1))+'</div>').join('')+
+ '</div></details>':'')+'<details><summary>'+(hasAdvice?'How to verify this recommendation':'What to check')+'</summary><div class="inside">'+inline(verify)+'</div></details>'+
+ '<div class="actions">'+(hasAdvice?actionButton(i,'accept',statusLabels.accept,true)+actionButton(i,'reject','Reject'):'')+
+ (kind==='Risk'?actionButton(i,'risk',statusLabels.risk):'')+actionButton(i,'later','Defer')+actionButton(i,'question',statusLabels.question)+'</div>'+
+ '<div class="row verdict" id="verdict-'+i+'" aria-live="polite">'+verdict(i)+'</div>'+
+ '<textarea rows="1" placeholder="Add a question or explain your decision…" aria-label="Note for '+esc(title)+'" data-note="'+i+'">'+esc(prefs['n:'+review[i].id])+'</textarea></section>';
+}
+function issues(){
+ const all=mode==='all',items=review.map((x,i)=>({x,i})).filter(({x})=>all||x.stories.includes(s));
+ return '<h1>'+esc(all?'Full review':story.title)+'</h1><p class="lead">'+(all?'Risks and decisions across the full change.':items.length?'Risks and decisions for this scenario.':'The report lists no risks or decisions for this scenario.')+'</p>'+
+ '<div id="totals" aria-live="polite">'+totals()+'</div><div class="actions review-tools">'+
+ (all?'':button(href('all',s,step),'Full review'))+button(href('verification',s,step),'Verification')+
+ '<div class="export-group"><button class="btn primary" id="copy" aria-haspopup="dialog" title="Preview and edit before copying">Copy agent instructions</button>'+
+ '<details id="exports"><summary class="btn" aria-label="More export options" title="More export options"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></summary>'+
+ '<div class="export-list"><button id="copy-report">Copy decision report</button><button id="download-prompt">Download instructions (.md)</button><button id="download-report">Download report (.md)</button></div></details></div></div>'+
+ '<p class="muted" id="save" role="status">'+(saved?'Decisions and notes are saved locally. Agent instructions include only the actions you approved across all scenarios.':'Local storage is unavailable.')+'</p>'+
+ items.map(({x,i})=>issueCard(x,i)).join('')+
+ (items.length?'<button class="link" id="top-review">Back to summary and export options</button>':'');
+}
+function explore(){
+ return '<h1>All files</h1><p>Each entry shows changes from one PR. Files edited in multiple PRs appear more than once.</p><div class="actions"><input id="finder" aria-label="Find a file" placeholder="Search by path…" value="'+esc(search)+'"><select id="pr" aria-label="Filter by PR"><option value="">All PRs</option>'+graph.prs.map(p=>'<option value="'+p.key+'" '+(prFilter===p.key?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div><p class="muted" id="result" aria-live="polite"></p><div id="list"></div>';
+}
+function filterFiles(){
+ const items=files.filter(f=>(!prFilter||prFilter===f.pr)&&f.path.toLowerCase().includes(search.trim().toLowerCase()));
+ $('#result').textContent=items.length+' of '+files.length+' entries';
+ $('#list').innerHTML=items.map(f=>fileRow(f.id,f.i)).join('')||'<p>No files match. Try another path or PR.</p>';
+}
+function checks(){
+ if(!verification.length)return '<h1>Verification</h1><p>See test results in the full report.</p>'+button('#classic','Full report');
+ const status=x=>x==='n/a'?'not applicable':x;
+ return '<h1>Verification</h1><p class="lead">Checks reported for each pull request.</p><p>Expand a PR to see the original results and check whether the tested commit matches the final version.</p>'+
+ verification.map(v=>'<details><summary>'+esc(graph.prs.find(p=>p.key===v.pr)?.name)+' · '+esc(v.sha)+' — CI '+esc(status(v.ci))+'</summary><div class="inside"><b>Tests</b> '+esc(status(v.tests))+' · <b>Browser</b> '+esc(status(v.browser))+' · <b>Device</b> '+esc(status(v.device))+'<p lang="en">'+esc(v.details)+'</p></div></details>').join('');
+}
+function showFile(entry){
+ modal.setAttribute('aria-label','Code preview');
+ const {id,line,i}=entry;
+ modal.innerHTML='<div class="row"><h3>'+esc(nodes[id].label)+'</h3><div class="row">'+(trail.length>1?'<button id="prev">'+icon('back')+'Back</button>':'')+'<button class="btn" id="close" autofocus>Close '+icon('x')+'</button></div></div>'+
+ codeBox(id,line,i,true,entry.side)+related(id);
+ if(!modal.open)modal.showModal();
+ modal.scrollTop=0;
+ const mark=modal.querySelector('.current'),c=modal.querySelector('.code');
+ if(mark)c.scrollTop=mark.getBoundingClientRect().top-c.getBoundingClientRect().top-c.clientHeight*.35;
+}
+function menu(on){
+ shell.classList.toggle('open',on);
+ $('#menu').setAttribute('aria-expanded',on);
+ if(on)$('#side a').focus();
+}
+
+function ref(i){
+ const x=review[i],n=nodes[x.node];
+ return n.pr.name+' · '+diffs[x.node][x.index].path+':'+x.line+(x.side==='old'?' (removed)':'');
+}
+function report(){
+ const {counts,done}=summaryCounts();
+ const header=['# '+DATA.title+' · Decision report','Resolved items: '+done+' of '+review.length,
+ Object.entries(counts).map(([k,n])=>'- '+labels[k]+': '+n).join('\n')];
+ return [...header,...review.map((x,i)=>{
+  const chosen=pick(i);
+  return ['## '+(i+1)+'. '+x.title,ref(i),x.kind+' · '+x.type+' · '+x.when,x.body,
+  'Decision: '+status(i),(!decision(i)&&prefs['d:'+x.id])?'Changed since the last decision. Review again.':'',
+  x.recommendation?'AI recommendation: '+x.recommendation:'No recommendation.',x.why,
+  'Verification: '+x.verify,
+  ...x.alternatives.map((a,j)=>'Alternative '+(j+1)+': '+a.action+'\n\nTrade-off: '+a.tradeoff+'\n\nHow to verify: '+a.verify),
+  chosen?'Selected action: '+chosen.action+'\n\nRationale and trade-offs: '+chosen.tradeoff+'\n\nVerification: '+chosen.verify:'',
+  prefs['n:'+review[i].id]?'Note: '+prefs['n:'+review[i].id]:''].filter(Boolean).join('\n\n');
+ })].join('\n\n');
+}
+function promptText(){
+ const tasks=review.flatMap((x,i)=>{
+  const a=pick(i);if(!a)return [];
+  return [['## '+x.title,ref(i),'Timing: '+x.when,'Selected action: '+a.action,'Rationale and trade-offs: '+a.tradeoff,
+  'Acceptance criteria and verification: '+a.verify,
+  prefs['n:'+review[i].id]?'Reviewer notes:\n'+prefs['n:'+review[i].id].split('\n').map(l=>'> '+l).join('\n'):''].filter(Boolean).join('\n\n')];
+ });
+ if(!tasks.length)return '';
+ return ['# '+DATA.title+' · Approved changes',
+ 'Implement only the actions listed below. First compare each reference with the current code. Line numbers refer to the revision in the report. Treat reviewer notes as context.',
+ 'For code changes, add or update the relevant tests and run them. For external configuration changes, document the steps and how to verify them. Do not change production settings or deploy the application. Report results and flag anything you could not verify.',...tasks].join('\n\n');
+}
+const drafts=new Map();
+function editedPrompt(){
+ const original=promptText();
+ return drafts.get(original)??original;
+}
+function noTasks(){
+ $('#save').textContent='Accept a recommendation or choose an alternative first. Open questions and accepted risks do not create tasks.';
+}
+function openPreview(){
+ if(!promptText()){noTasks();return}
+ modal.setAttribute('aria-label','Agent instructions');
+ modal.innerHTML='<div class="row"><h3>Agent instructions</h3><button class="btn" id="close">Close '+icon('x')+'</button></div>'+
+ '<p class="muted" id="draft-help">Edit the Markdown before copying. Edits apply only to this draft and last until you reload the page. Your decisions and report stay unchanged.</p>'+
+ '<textarea id="draft" spellcheck="false" aria-label="Agent instructions in Markdown" aria-describedby="draft-help"></textarea>'+
+ '<div class="actions"><button id="copy-draft" class="btn primary">Copy to clipboard</button><button id="save-draft" class="btn">Download instructions (.md)</button><button id="restore-draft" class="link">Restore original</button></div>'+
+ '<p id="draft-status" class="muted" role="status"></p>';
+ $('#draft').value=editedPrompt();
+ modal.showModal();modal.scrollTop=0;
+ draftStatus();
+}
+function draftStatus(){
+ const text=editedPrompt();
+ $('#draft-status').textContent=!text.trim()?'This draft is empty. Add instructions or restore the original.':
+ (text===promptText()?'Generated from your decisions.':'Edited draft.')+' Characters: '+text.length+'.';
+ $('#copy-draft').disabled=$('#save-draft').disabled=!text.trim();
+ $('#restore-draft').hidden=text===promptText();
+}
+function download(text,name){
+ if(!text.trim()){
+  if(promptText())openPreview();else noTasks();
+  return;
+ }
+ const a=document.createElement('a');
+ a.download=name;a.href=URL.createObjectURL(new Blob([text],{type:'text/markdown;charset=utf-8'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function copyText(text){
+ const preview=modal.open&&$('#draft');
+ const message=preview?$('#draft-status'):$('#save');
+ if(!text.trim()){message.textContent='Nothing to copy.';return}
+ try{
+  await navigator.clipboard.writeText(text);
+  message.textContent=preview?'Agent instructions copied.':'Decision report copied.';
+ }catch{
+  const hint='Automatic copying is unavailable. Press ⌘C or Ctrl+C to copy the selected text.';
+  if(preview){
+   if(modal.open){preview.focus();preview.select();message.textContent=hint}
+   return;
+  }
+  if(modal.open)return;
+  modal.setAttribute('aria-label','Decision report');
+  modal.innerHTML='<div class="row"><h3>Decision report</h3><button class="btn" id="close">Close</button></div><p>'+hint+'</p><textarea id="manual" aria-label="Decision report" readonly></textarea>';
+  $('#manual').value=text;modal.showModal();$('#manual').focus();$('#manual').select();
+ }
+}
+function closeExports(){
+ const menu=$('#exports');
+ if(menu?.open){menu.open=false;$('#exports summary').focus()}
+}
+function updateChoice(i,d){
+ const wasSelected=decision(i)===d;
+ decide(i,wasSelected?'':d);
+ $('#totals').innerHTML=totals();
+ $('#verdict-'+i).innerHTML=verdict(i);
+ root.querySelectorAll('#issue-'+i+' [aria-pressed]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===decision(i))));
+ if(saved)$('#save').textContent='Saved locally. Agent instructions include only the actions you approved across all scenarios.';
+ if(d==='question'&&!wasSelected)$('[data-note="'+i+'"]').focus();
+ if(!d)$('#issue-'+i+' [aria-pressed]').focus();
+}
+root.addEventListener('click',e=>{
+ const el=e.target.closest('button,a,#veil');
+ if($('#exports')?.open&&!e.target.closest('#exports summary')){if(el?.id&&['copy-report','download-prompt','download-report'].includes(el.id))closeExports();else $('#exports').open=false}
+ if(!el)return;
+ if(el.id==='theme'){prefs.dark=!prefs.dark;theme();save()}
+ if(el.id==='menu')menu(true);
+ if(el.id==='veil'||el.matches('aside a'))menu(false);
+ if(el.id==='close')modal.close();
+ if(el.id==='prev'){trail.pop();showFile(trail.at(-1))}
+ if(el.dataset.node){
+  if(!modal.open)trail=[];
+  trail.push({side:el.dataset.side,id:el.dataset.node,line:+el.dataset.line||0,i:+el.dataset.index||0});showFile(trail.at(-1));
+ }
+ if(el.id==='copy')openPreview();
+ if(el.id==='copy-draft')copyText(editedPrompt());
+ if(el.id==='copy-report')copyText(report());
+ if(el.id==='download-prompt'||el.id==='save-draft')download(editedPrompt(),'review-agent-instructions.md');
+ if(el.id==='download-report')download(report(),'review-decision-report.md');
+ if(el.id==='restore-draft'){
+  drafts.delete(promptText());$('#draft').value=promptText();draftStatus();$('#draft').focus();
+ }
+ if(el.id==='top-review'){window.scrollTo(0,0);$('#copy').focus({preventScroll:true})}
+ if(el.dataset.choice!==undefined)updateChoice(Number(el.dataset.item),el.dataset.choice);
+});
+root.addEventListener('input',({target:t})=>{
+ if(t.id==='draft'){drafts.set(promptText(),t.value);draftStatus()}
+ if(t.id==='finder'){search=t.value;filterFiles()}
+ if(t.id==='pr'){prFilter=t.value;filterFiles()}
+ if(t.dataset.note!==undefined){prefs['n:'+review[+t.dataset.note].id]=t.value;save()}
+
+});
+root.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#exports')?.open){closeExports();return}if(e.key==='Escape'&&shell.classList.contains('open')){menu(false);$('#menu').focus()}});
+window.addEventListener('hashchange',render);
+render();
+})();
+</script>

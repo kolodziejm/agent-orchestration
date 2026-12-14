@@ -340,7 +340,12 @@ Nothing in this repository rewrites those files for you.
   pull request through `develop` and `master` to a Railway deployment and runs only
   when the user asks for it. `pr-review-map` builds an interactive HTML review map
   for a change of any size, one pull request, a branch, or a stack of dependent ones,
-  and gets the reader to the important parts first: a brief (what changes for users,
+  and starts with each PR's intent and how the changes fit together. New English
+  reports with changed lines use `journey.prs` in `scenarios.json`. Concrete examples
+  lead into scenarios, highlighted diffs, tests, and recommendations. Owners can
+  export decisions and selected tasks. Reviewers can edit a local Markdown draft
+  with selected comments and their verdict. **Full report** opens the detailed
+  brief (what changes for users,
   one table of contract changes, the risks ranked across all PRs, what was never
   tested, the decisions), then, as the change grows, a reading budget (lines to read
   of those changed, a bar of must read / read / skim / skip, the files to read by PR)

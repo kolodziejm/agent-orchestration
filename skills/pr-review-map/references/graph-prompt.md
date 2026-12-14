@@ -11,7 +11,7 @@ Inputs:
 - Change maps: <scratch dir>/pr-<key>.md (purpose, files by layer, flow, config,
   per-file notes).
 - Schema and overlay format: <skill dir>/references/graph-schema.md
-- Report language: <language>
+- Report language: <English by default; another language only when the user explicitly requests it>
 
 Steps:
 1. Run the scaffold:

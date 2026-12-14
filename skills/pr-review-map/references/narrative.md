@@ -2,7 +2,8 @@
 
 `narrative.html` is the content of `<main>` around the reading graph. It is split
 by one line, `<!-- review-map:graph -->`: the title header and the brief above it, everything
-else below. Write it in the report language. Each `<section id="…">` with an
+else below. Write it in English by default, or in the language explicitly requested by the
+user. Keep it aligned with the scenario data and `--lang`. Each `<section id="…">` with an
 `<h2>` becomes a TOC entry; add `data-toc="short label"` when the heading is long.
 
 The page is read next to the graph, so it does not repeat the graph or the diff. The
@@ -89,7 +90,11 @@ the whole change, never per PR, every part a one-liner, a part with nothing in i
       Sessions are no longer checked against the tenant, so a token of one clinic opens another's data
       (<code>libs/auth/session.ts:40-62</code>)</li>
     <li id="risk-2" class="sev-m"><span class="sev">Medium</span> <span class="who tag c-A">A</span>
-      A retry after the 3 s timeout can duplicate the command (<code>packages/client/commands.ts:181</code>)</li>
+      A retry after the 3 s timeout can duplicate the command (<code>packages/client/commands.ts:181</code>)
+      <details class="risk-fixes"><summary>Fixes (2)</summary><ul>
+        <li data-fix="Idempotency key" class="rec">Recommended: send an idempotency key with the command; the server drops a repeat. Costs a column and a migration.</li>
+        <li data-fix="Longer timeout">Raise the timeout to 15 s; a slow server no longer looks like a failure. Costs a slower error for the user.</li>
+      </ul></details></li>
   </ol>
 
   <h3>Never tested</h3>
@@ -142,21 +147,35 @@ the whole change, never per PR, every part a one-liner, a part with nothing in i
   Give each risk a stable `id="risk-N"` (N from 1, in rank order at the time of writing; keep an id with its risk when you
   re-rank or edit, because the reader's verdicts are stored by id). A risk without an id still renders but has no verdict
   controls and is not counted.
+  A finding is a risk or a decision, never both. If a risk can be fixed in more than one way, keep it one item of this
+  list and put the ways on it, not in a "Decisions for you" card that restates it. After the risk's text put
+  `<details class="risk-fixes"><summary>…</summary><ul>`, one `<li data-fix="short label">` for each fix: what it does and
+  what it costs, one line. Mark the recommended one with `class="rec"` and begin it with "Recommended:" (only when the
+  evidence supports it; otherwise mark none). The label (a word or two) is the button's text ("Fix: Close", the recommended
+  one "Recommended: Close"), and the text the fix brief and the PR description use; without a value the viewer takes the
+  start of the item's text. Two fixes or more make the list: with one fix or none the risk is as before (OK, Needs fix,
+  Question), and the fix goes in its text. A fix item has no `id`, and its code links work like the risk's, but are not
+  counted among the risk's own. The viewer keeps the choice by label: reword a label and the reader's choice for that
+  fix is gone, so keep a label with its fix when you edit the page.
 - **Never tested**: the gaps that could cause harm, moved here from "Before merging": the stack was never run
   together, a platform or surface a PR touches that nobody ran. One line each, in `ul.gaps`. The verification
   table stays in "Before merging".
 - **Decisions**: one line per decision, in the order of "Before merging", linking to its card
   (`<a href="#dec-N">`, the card is `<li id="dec-N">` there). The question only; the recommendation (`self`) or
-  the author's choice (`review`) and the alternatives stay in the card. The viewer appends the verdict to the line
+  the author's choice (`review`) and the alternatives stay in the card. A trade-off that is a risk is not a decision
+  (it is a risk with fixes, above). The viewer appends the verdict to the line
   ("→ Behind a flag" in `self`, "→ Agree" in `review`).
 - **Screens (generated, only when the user asked for screenshots)**: `assemble.py --screens` puts a "Screens" block right after
   this list (at the top of the brief when there is no `ul.brief-users`): one card per before/after pair. Write nothing for it;
   the workflow and `screens.json` are in `references/screenshots.md`.
 - **Verdicts and the progress line (generated, nothing to write)**: every risk with an id takes OK, Needs fix, or
-  Question. In `self` mode every decision card takes one of its options or Question (a card with no `data-option`
+  Question; a risk with fixes (`details.risk-fixes`, two or more `data-fix`) takes OK, one of its fixes, or Question
+  instead, and a chosen fix counts as Needs fix everywhere below, with the fix named. Its detail (the fixes and their
+  cost) opens under the risk line. In `self` mode every decision card takes one of its options or Question (a card with no `data-option`
   takes "Decided" or Question); in `review` mode it takes Agree, Disagree, or Question, stored as `agree`,
   `disagree`, `question`. Clicking the chosen button again clears it. They live in the reader's localStorage under
-  the page's storage key, keyed by `risk-N` / `dec-N` (and `PR:path` for a spot-check file), so they survive
+  the page's storage key, keyed by `risk-N` / `dec-N` (and `PR:path` for a spot-check file; a chosen fix is kept as `f:<label>`, so a reordered
+  list keeps the choice), so they survive
   `assemble.py` and `refresh.py` as long as the ids stay. `assemble.py` writes one progress line at the top of the
   brief and the viewer keeps it current: `Risks 5/7 · Decisions 3/5 · Must read 12/17 · Spot-check 2/3` ("Choices"
   in `review`; a part with nothing to count is left out), then the gate, each count a button that jumps to the first
@@ -165,24 +184,26 @@ the whole change, never per PR, every part a one-liner, a part with nothing in i
   - **`self` gate**: **Ready for review** (every risk OK, every decision has an option, every spot-check file
     Routine, no question open) or **Not ready:** with counts ("2 need a fix, 1 question, 2 risks open"). Beside it,
     **Copy fix brief** copies Markdown for an agent or for PR comments: the risks to fix and the questions (text,
-    PR, and the `path:start-end` of each code link), the chosen decision options, the open decision questions, the
+    PR, the chosen fix, and the `path:start-end` of each code link), the chosen decision options, the open decision questions, the
     spot-check files that were not routine, then "Planned but missing" and "Not asked for" (the brief's `ul.missing` and
     `ul.extras`), then the review notes the notes panel shows (as "Copy notes" writes them); a section with nothing in it
     is left out. Next to it, **Copy PR description** copies Markdown for the PR body, from the page: `## Summary` (what
-    changes for users), `## Contract changes` (the table), `## Risks` (ranked, with severity), `## Decisions` (each question
+    changes for users), `## Contract changes` (the table), `## Risks` (ranked, with severity; a risk with fixes ends in "→ " and the chosen fix, else the recommended one, none when
+    the reader marked it OK), `## Decisions` (each question
     with the option the reader chose, else the recommended one), `## Not tested`, `## Where to start` (the budget's files to
     read, else the first five steps of the first PR's reading order, each `path` with its note), `## Verification` (the
     table). A code link becomes `path:start-end` text, a link within the page loses its link, and a section with nothing in
     it is left out. Nothing to write for it; fill the brief and the verification table as above.
-  - **`review` gate**: **Request changes:** when any risk is Needs fix, any decision Disagree, or any spot-check
+  - **`review` gate**: **Request changes:** when any risk is Needs fix (or has a fix chosen), any decision Disagree, or any spot-check
     file Not routine; else **Comment:** when any Question; else **Approve** when every item has a verdict; else
     **Not ready:** with the open counts. Beside it, **Copy review** copies Markdown with the sections Request
-    changes (the risks to fix and the Not routine files), Questions (risks and decisions), Disagreements (each with
+    changes (the risks to fix, with the chosen fix, and the Not routine files), Questions (risks and decisions), Disagreements (each with
     the author's option), Claims not met (the claims marked `partly` or `missing`), then the notes; empty sections are
     left out. With a PR context, **Copy for GitHub** (one per PR) copies JSON for `scripts/post_review.py`: the event from the
     gate, the review as the body, and a comment for each line note (`references/modes.md`). Nothing to write for it.
   In the overlay, `o`, `n`, and `?` set OK, Needs fix, and Question on a risk entry (`o` and `n`: Routine and Not
-  routine on a spot-check entry).
+  routine on a spot-check entry). On a risk with fixes `n` picks its recommended fix (nothing when none is marked);
+  the other fixes are chosen with the buttons.
 
 ## 3. Architecture (optional)
 
@@ -287,7 +308,7 @@ Rules for the bullets:
 - A behaviour change users or callers will notice (a new default, a removed option,
   another status code or message) starts with `<strong>Behaviour change:</strong>`. It
   is a fact of the PR, not a risk: it becomes a "Decisions for you" card (`review`: an "Author's choices" card)
-  only when the owner alone must decide whether to ship it (`review`: the author chose it and you may disagree).
+  only when it is not already a risk of the brief, and only when the owner alone must decide whether to ship it (`review`: the author chose it and you may disagree).
 - A business rule that changed is a bullet here, with concrete values (the input and
   the result), not a table.
 - A file the graph marks as combined by hand in a merge (a `conflict` entry of kind
@@ -341,8 +362,9 @@ One section, three groups in this order. Leave out a group with nothing in it, e
 </section>
 ```
 
-- **Decisions for you** (`self`): only what the owner alone can decide, a product, risk, or rollout
-  trade-off. "Is this code correct?" is not a decision; it goes under "Look closely" (below)
+- **Decisions for you** (`self`): only what the owner alone can decide, a product or rollout trade-off that is not
+  already a risk of the brief (a risk with several ways to fix it carries them itself, above; a finding is a
+  risk or a decision, never both). "Is this code correct?" is not a decision; it goes under "Look closely" (below)
   or becomes a verification gap. Ranked, most consequential first, no padding. Each card:
   - the question as one sentence (the tag is the PR it is about);
   - `Recommended:` with a one-line reason, in `p.rec`. Base it on evidence in the diff or
@@ -358,7 +380,8 @@ One section, three groups in this order. Leave out a group with nothing in it, e
   The "Add as note" button appears on these cards only. Each card is an `li` with `id="dec-N"`, which the
   brief's "Decisions" line links to.
 - **Author's choices** (`review`; the same section, with `<h3>Author's choices</h3>`): what the author chose, as
-  seen from the PR description, commits, and code; not what you would pick. Ranked, most consequential first. Each
+  seen from the PR description, commits, and code; not what you would pick. A risk of the brief is not repeated here
+  (a finding is a risk or a decision, never both). Ranked, most consequential first. Each
   card (`li#dec-N`, the tag is the PR):
   - the question the author faced, as one sentence (`p.q`);
   - the author's choice with its reason, in `p.rec` with `data-chosen="short label"` (the label is quoted in the
@@ -408,7 +431,7 @@ decision, or a risk of the brief already says.
 ## Available classes
 
 `panel`, `tag`, `callout warn|risk|ok`, `details > summary + .body`, `steps`,
-`brief-users`, `claims` (`li[data-claim]`), `extras`, `missing` (the lists of the brief's claims and intent), `contracts` (+ `td.kind`), `brief-risks` + `sev-h|sev-m|sev-l` + `sev` (the `li` has `id="risk-N"`), `brief-decisions`,
+`brief-users`, `claims` (`li[data-claim]`), `extras`, `missing` (the lists of the brief's claims and intent), `contracts` (+ `td.kind`), `brief-risks` + `sev-h|sev-m|sev-l` + `sev` (the `li` has `id="risk-N"`; `details.risk-fixes` holds its `li[data-fix]` options, `rec` on the recommended one), `brief-decisions`,
 `decisions` (`q`, `rec`, `rec none`, `alts`, `refs`; `data-option` on `rec` and the `alts` items, `data-chosen` on the `rec` of the author's option in `review`), `verif` + `v-ran|v-not|v-na`, `gaps`, `after`,
 `look`, `risk-list` + `sev-h|sev-m|sev-l` + `who` (older reports), `changes`, `diagram` + `pre.mermaid`,
 `pre.code`, `pill ok|warn|risk`, `sub`.

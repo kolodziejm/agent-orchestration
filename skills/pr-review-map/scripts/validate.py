@@ -35,6 +35,7 @@ Checks, each an error unless noted:
   * `spotCheck` (graph, the spot-check override: [{"pr", "id"}]): each entry names a changed node of that PR whose
     attention is `pattern` (scripts/attention.py)
   * the page's `<section id="brief">` (warning when missing: a page from before the brief still passes)
+  * the optional scenario workspace and its `scenario-data` block, including each step's and decision's exact diff anchor
   * the optional `screens-data` block (assemble.py --screens): {"screens": [...]} entries with an id, a title, a PR key of the
     graph, and before/after each null or an image data URI of type image/png, image/jpeg, or image/webp whose bytes begin with
     that format's magic number (not both null); a pair marked `stale` (taken at a tip the PR has left) is a warning
@@ -71,6 +72,7 @@ sys.dont_write_bytecode = True  # importing chunks.py must not leave a __pycache
 import attention  # noqa: E402
 import chunks  # noqa: E402
 import manifest  # noqa: E402
+import scenarios  # noqa: E402
 import screens  # noqa: E402
 import tours  # noqa: E402
 
@@ -262,12 +264,15 @@ def main() -> int:
         if "<!--" in code or re.search(r"</script", code, re.IGNORECASE):
             errors.append(f"script {ident or '(inline)'} contains '<!--' or '</script'; escape it")
         kind = "json" if re.search(r'type="application/(ld\+)?json"', attrs) else "classic"
-        if kind == "classic" and re.search(r'type="(?!text/javascript|application/javascript|module)[^"]+"', attrs):
+        is_journey_source = ident == "journey-source" and re.search(r'type="text/plain"', attrs)
+        if kind == "classic" and not is_journey_source and re.search(r'type="(?!text/javascript|application/javascript|module)[^"]+"', attrs):
             continue
         if kind == "classic" and 'type="module"' in attrs:
             warnings.append(f"module script {ident or '(inline)'} is not compile-checked")
             continue
         if kind == "json":
+            if ident == "scenario-data" and ident in data:
+                errors.append("duplicate scenario-data block")
             try:
                 data[ident] = json.loads(code, parse_constant=reject_constant)
             except ValueError as error:
@@ -366,6 +371,25 @@ def main() -> int:
         warnings.extend(notes)
 
     config = data.get("review-config")
+    if "scenario-data" in data or 'id="scenario-host"' in markup:
+        payload = data.get("scenario-data")
+        if 'id="scenario-host"' not in markup or 'id="classic-report"' not in markup:
+            errors.append("scenario-data needs both scenario-host and classic-report")
+        if not isinstance(payload, dict) or not manifest.well_formed(graph, diffs):
+            errors.append("scenario workspace needs scenario-data, graph-data and diff-data")
+        else:
+            if not isinstance(config, dict) or any(payload.get(k) != config.get(k) for k in ("title", "storageKey")):
+                errors.append("scenario-data title and storageKey must match review-config")
+            try:
+                scenarios.validate_embedded(payload, graph, diffs, config.get("mode") if isinstance(config, dict) else None)
+            except ValueError as error:
+                errors.append(f"scenario-data: {error}")
+            if isinstance(payload.get("journey"), dict):
+                if ('id="journey-frame"' not in markup or "journey-template" not in data
+                        or not any(block["id"] == "journey-source" for block in blocks)):
+                    errors.append("journey scenario-data needs journey-source, journey-template and journey-frame")
+                if not any(block["id"] == "journey-source" and block["kind"] == "classic" for block in blocks):
+                    errors.append("journey-source must be compile-checked")
     previous = config.get("previous") if isinstance(config, dict) else None
     if previous is not None:
         files = previous.get("files") if isinstance(previous, dict) else None

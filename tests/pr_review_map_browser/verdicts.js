@@ -296,6 +296,122 @@ module.exports = {
       t.noErrors(`${th}: no page errors with a sample`);
     }
 
+    // A risk that can be fixed in several ways (details.risk-fixes with a data-fix item for each, the recommended one marked rec) takes OK,
+    // one named fix, or Question; a chosen fix counts as Needs fix, is stored by its label, and is named in the copies. One fix is as before.
+    const FIXES = t.url(t.fixtures, 'brief', 'fixes', 'review.html');
+    const FIXRV = t.url(t.fixtures, 'brief', 'fixes-review', 'review.html');
+    const seedVerdicts = (o) => `(function(){var c=JSON.parse(document.getElementById('review-config').textContent),k='review-map:'+(c.storageKey||c.title)+':';localStorage.setItem(k+'verdicts',${JSON.stringify(JSON.stringify(o))});})()`;
+    const COPYPRD = `(function(){window.__copied=null;navigator.clipboard.writeText=function(t){window.__copied=t;return Promise.resolve();};document.getElementById('vd-pr').click();
+      return new Promise(function(r){var n=0;(function w(){if(window.__copied!==null||++n>20)r(window.__copied);else setTimeout(w,50);})();});})()`;
+    for (const dark of [false, true]) {
+      const th = `risk fixes ${dark ? 'dark' : 'light'}`;
+      await t.fresh(FIXES, { steps: false, dark });
+      t.check(`${th}: a risk with several fixes has OK, a button for each fix (the recommended one named), and Question; one with a single way keeps its three`,
+        JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK","Recommended: Dedupe","Fix: Longer timeout","Question"]'
+        && JSON.stringify(await B.ev(GROUPS('#risk-3'))) === '["OK","Fix: Hide row","Fix: Placeholder","Fix: Trim name","Question"]'
+        && JSON.stringify(await B.ev(GROUPS('#risk-1'))) === '["OK","Needs fix","Question"]' && (await B.ev(`document.querySelectorAll('#brief .brief-risks .vd').length`)) === 3);
+      t.check(`${th}: the fixes and their cost sit in a closed detail under the risk line, after its buttons, and are not counted as risks`, await B.ev(`(function(){var li=document.getElementById('risk-2'),d=li.querySelector('details.risk-fixes'),g=li.querySelector('.vd');
+        return !!d&&!d.open&&d.parentNode===li&&!!(g.compareDocumentPosition(d)&Node.DOCUMENT_POSITION_FOLLOWING)&&d.querySelectorAll('[data-fix]').length===2&&!d.querySelector('.vd')&&document.querySelectorAll('#brief .brief-risks>li[id]').length===3;})()`));
+      s = await B.ev(PROG);
+      t.check(`${th}: the progress line counts the risk once, as one of three`, s.n === 'Risks 0/3 · Decisions 0/3 · Must read 0/4' && s.state === 'Not ready: 3 risks open, 3 decisions open', s);
+
+      // Choosing a fix: stored by label, counted as Needs fix, marked on the detail, cleared by the same button.
+      await press('#risk-2', 'f:Longer timeout');
+      t.check(`${th}: a fix is stored by its label and its button is pressed`, (await stored()) === '{"risk-2":"f:Longer timeout"}'
+        && JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK","Recommended: Dedupe","Fix: Longer timeout*","Question"]', await stored());
+      s = await B.ev(PROG);
+      t.check(`${th}: a chosen fix counts as Needs fix in the line, with a count that jumps to it`, s.n === 'Risks 1/3 · Decisions 0/3 · Must read 0/4' && s.state === 'Not ready: 1 needs a fix, 2 risks open, 3 decisions open' && s.jumps[0] === 'fix', s);
+      t.check(`${th}: the chosen fix is marked in the detail`, await B.ev(`[].map.call(document.querySelectorAll('#risk-2 .vd-picked'),function(e){return e.getAttribute('data-fix');}).join()==='Longer timeout'`));
+      await B.ev(`window.scrollTo(0,0)`);
+      await B.ev(`document.querySelector('#pg-state .pg-j[data-j="fix"]').click()`); await sleep(200);
+      t.check(`${th}: the count jumps to the risk and focuses its controls`, await B.ev(`(function(){var a=document.activeElement;return !!a&&!!a.closest&&a.closest('#risk-2')!==null;})()`));
+      await press('#risk-2', 'f:Longer timeout');
+      t.check(`${th}: the same fix again clears it`, (await stored()) === '{}' && (await B.ev(PROG)).state === 'Not ready: 3 risks open, 3 decisions open', await stored());
+      await press('#risk-2', 'f:Dedupe'); await press('#risk-3', 'q'); await press('#risk-1', 'ok');
+      const kept = await stored();
+      await t.reload(FIXES, { steps: false });
+      t.check(`${th}: the chosen fix is still there after a reload, with the same progress`, (await stored()) === kept && JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK","Recommended: Dedupe*","Fix: Longer timeout","Question"]'
+        && (await B.ev(PROG)).state === 'Not ready: 1 needs a fix, 1 question, 3 decisions open', { kept, state: (await B.ev(PROG)).state });
+      await press('#risk-2', 'f:Dedupe');
+      await press('#risk-2', 'ok'); await press('#risk-3', 'ok');
+      for (const [id, o] of [['dec-1', 'o0'], ['dec-2', 'o0'], ['dec-3', 'd']]) await press('#' + id, o);
+      t.check(`${th}: with every risk OK it reads Ready for review, and a chosen fix takes it back to not ready`, (await B.ev(PROG)).state === 'Ready for review' && (await press('#risk-3', 'f:Hide row'), (await B.ev(PROG)).state === 'Not ready: 1 needs a fix'));
+      await t.shot(`verdicts-fixes-${dark ? 'dark' : 'light'}`, '#brief');
+
+      // Old and stale stored values.
+      await t.fresh(FIXES, { steps: false, dark, seed: seedVerdicts({ 'risk-1': 'f:Dedupe', 'risk-2': 'fix', 'risk-3': 'f:Gone' }) });
+      s = await B.ev(PROG);
+      t.check(`${th}: an old "fix" on a risk with fixes still counts as Needs fix (no fix button pressed), a label that is gone or foreign reads as no verdict`,
+        s.state === 'Not ready: 1 needs a fix, 2 risks open, 3 decisions open' && s.n.startsWith('Risks 1/3') && JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK","Recommended: Dedupe","Fix: Longer timeout","Question"]'
+        && JSON.stringify(await B.ev(GROUPS('#risk-3'))) === '["OK","Fix: Hide row","Fix: Placeholder","Fix: Trim name","Question"]', s);
+      await t.fresh(FIXES, { steps: false, dark, seed: seedVerdicts({ 'risk-1': 'fix', 'risk-2': 'ok', 'risk-3': 'q' }) });
+      t.check(`${th}: stored ok, fix, and q stay valid, and a risk with one fix is unchanged`, JSON.stringify(await B.ev(GROUPS('#risk-1'))) === '["OK","Needs fix*","Question"]'
+        && JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK*","Recommended: Dedupe","Fix: Longer timeout","Question"]' && (await B.ev(PROG)).state === 'Not ready: 1 needs a fix, 1 question, 3 decisions open');
+
+      // Overlay: the header shows the fix buttons; n picks the recommended fix; with none recommended n does nothing.
+      await t.fresh(FIXES, { steps: false, dark });
+      await B.ev(`window.scrollTo(0,150)`); await sleep(100);
+      await bySel('#brief .brief-risks button.g-ref', /items\.ts:3-6/); await sleep(900);
+      s = await B.ev(OV);
+      t.check(`${th}: the overlay header of that risk shows its fix buttons and a hint for n`, s.open && s.vd && s.vd.id === 'risk-2' && s.vd.btns.join() === 'OK,Recommended: Dedupe,Fix: Longer timeout,Question' && /o OK · n recommended fix · \? question/.test(s.keys), s);
+      t.check(`${th}: a code link inside the detail is not one of the risks' links, so the queue holds the three risks' own`, s.rows.length === 3 && !s.rows.some((r) => /items\.ts8/.test(r)), s.rows);
+      await B.key('n'); await sleep(100);
+      t.check(`${th}: n picks the recommended fix, shown on the header, the risk row, and the queue row`, (await stored()) === '{"risk-2":"f:Dedupe"}' && (await B.ev(OV)).vd.btns.join() === 'OK,Recommended: Dedupe*,Fix: Longer timeout,Question'
+        && (await B.ev(OV)).rows[1] === 'items.ts3–6Fix: Dedupe', await B.ev(OV));
+      await B.ev(`document.querySelector('#ov-vd .vd:not([hidden]) .vd-b[data-vd="f:Longer timeout"]').click()`); await sleep(100);
+      t.check(`${th}: another fix is chosen with its button`, (await stored()) === '{"risk-2":"f:Longer timeout"}', await stored());
+      await B.key('?', 8); await sleep(60); await B.key('o'); await sleep(60);
+      t.check(`${th}: ? and o still set Question and OK on it`, (await stored()) === '{"risk-2":"ok"}', await stored());
+      await B.key('j'); await sleep(500);
+      s = await B.ev(OV);
+      t.check(`${th}: a risk with fixes and no recommendation lists its three fixes, and the hint leaves n out`, s.vd.id === 'risk-3' && s.vd.btns.join() === 'OK,Fix: Hide row,Fix: Placeholder,Fix: Trim name,Question' && !/ n /.test(s.keys) && /o OK · \? question/.test(s.keys), s);
+      await B.key('n'); await sleep(100);
+      t.check(`${th}: n does nothing there`, (await stored()) === '{"risk-2":"ok"}', await stored());
+      await B.key('k'); await B.key('k'); await sleep(500);
+      s = await B.ev(OV);
+      t.check(`${th}: back on the risk with one fix the header is as before, and n sets Needs fix`, s.vd.id === 'risk-1' && s.vd.btns.join() === 'OK,Needs fix,Question' && (await (async () => { await B.key('n'); await sleep(100); return stored(); })()) === '{"risk-2":"ok","risk-1":"fix"}', await stored());
+      await B.key('Escape'); await sleep(400);
+      t.noErrors(`${th}: no page errors in the overlay`);
+
+      // Copy fix brief and Copy PR description name the fix.
+      await t.fresh(FIXES, { steps: false, dark });
+      await press('#risk-1', 'ok'); await press('#risk-2', 'f:Longer timeout'); await press('#risk-3', 'f:Placeholder');
+      let md = await B.ev(COPY);
+      t.check(`${th}: the fix brief lists each chosen fix under Needs fix, named after the risk's text, with the risk's own links only`, !!md
+        && /## Needs fix \(2\)\n\n1\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice\n   - Fix: Longer timeout\n   - `src\/api\/items\.ts:3-6`\n2\. \*\*Low\*\* · C #3 — The list shows a blank row for an empty name\n   - Fix: Placeholder\n   - `web\/ItemList\.tsx:2-3`\n/.test(md)
+        && !/Raise the timeout|drop repeats|items\.ts:8-9|Fixes \(/.test(md) && !/## Questions/.test(md), md);
+      let pr = await B.ev(COPYPRD);
+      t.check(`${th}: the PR description names the chosen fix after the risk, without the detail's text`, !!pr
+        && /\n2\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice `src\/api\/items\.ts:3-6` → \*\*Longer timeout\*\*\n3\. \*\*Low\*\* · C #3 — The list shows a blank row for an empty name `web\/ItemList\.tsx:2-3` → \*\*Placeholder\*\*\n/.test(pr)
+        && /\n1\. \*\*High\*\* · A #1 — The tenant check is gone, so a token of one clinic opens another's data `src\/auth\/session\.ts:5-9`\n/.test(pr) && !/Raise the timeout|drop repeats|Fixes \(/.test(pr), pr);
+      await press('#risk-2', 'q'); await press('#risk-3', 'q');
+      pr = await B.ev(COPYPRD);
+      t.check(`${th}: with no fix chosen it names the recommended one (none when no fix is recommended), and a risk marked OK carries nothing`, !!pr
+        && /\n2\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice `src\/api\/items\.ts:3-6` → \*\*recommended: Dedupe\*\*\n3\. \*\*Low\*\* · C #3 — The list shows a blank row for an empty name `web\/ItemList\.tsx:2-3`\n/.test(pr), pr);
+      await press('#risk-2', 'ok');
+      pr = await B.ev(COPYPRD);
+      t.check(`${th}: OK on a risk with fixes drops the suffix`, /\n2\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice `src\/api\/items\.ts:3-6`\n/.test(pr), pr);
+      t.noErrors(`${th}: no page errors copying`);
+    }
+
+    // The same in review mode: a chosen fix is Needs fix, so the gate reads Request changes and Copy review lists it with the fix named.
+    for (const dark of [false, true]) {
+      const th = `risk fixes review ${dark ? 'dark' : 'light'}`;
+      await t.fresh(FIXRV, { steps: false, dark });
+      t.check(`${th}: the fix buttons are the same in review mode`, JSON.stringify(await B.ev(GROUPS('#risk-2'))) === '["OK","Recommended: Dedupe","Fix: Longer timeout","Question"]');
+      for (const id of ['risk-1', 'risk-3']) await press('#' + id, 'ok');
+      for (const id of ['dec-1', 'dec-2', 'dec-3']) await press('#' + id, 'agree');
+      t.check(`${th}: with the multi-fix risk open the line is Not ready`, (await B.ev(PROG)).state === 'Not ready: 1 risk open');
+      await press('#risk-2', 'f:Dedupe');
+      s = await B.ev(PROG);
+      t.check(`${th}: a chosen fix reads Request changes`, s.state === 'Request changes: 1 needs a fix' && /request/.test(s.cls), s);
+      const md = await B.ev(COPY);
+      t.check(`${th}: Copy review lists it under Request changes with the fix named`, !!md && /## Request changes \(1\)\n\n1\. \*\*Medium\*\* · B #2 — A retry after the timeout can list items twice\n   - Fix: Dedupe\n   - `src\/api\/items\.ts:3-6`\n/.test(md) && !/drop repeats|Fixes \(/.test(md), md);
+      await press('#risk-2', 'ok');
+      t.check(`${th}: OK on it reads Approve`, (await B.ev(PROG)).state === 'Approve');
+      t.noErrors(`${th}: no page errors`);
+    }
+
     // A page with no mode in its config renders as self: pick an option, "Ready for review", Copy fix brief.
     await t.fresh(NOMODE, { steps: false });
     t.check('no mode: the config has none, and a decision still takes one of its options', (await B.ev(`'mode' in JSON.parse(document.getElementById('review-config').textContent)`)) === false

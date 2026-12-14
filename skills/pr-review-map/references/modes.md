@@ -4,12 +4,20 @@ One skill, one page, two readers. `assemble.py --mode self|review` (default `sel
 `self`) switches the decision cards, the gate, and the copy buttons; the graph, diffs, budget, notes, tours, parts, and refresh
 are the same.
 
+For new English reports start in the guided view described in `scenarios.md`. In
+`self` export the decision report or just the chosen actions for an agent. In `review`
+keep the author's claims and existing discussion distinct from suggested comments.
+Only selected comments and the reviewer's own line notes go into the local Markdown
+draft with their chosen verdict. This draft never triggers posting. The controls below
+belong to **Full report**, which keeps its own state and GitHub JSON workflow.
+
 | | `self` (your PR, before review) | `review` (a colleague's PR) |
 | --- | --- | --- |
 | Intent source | your plan, issue, or session (`$SCRATCH/intent.md`) | the PR description and linked issue (`$SCRATCH/context-<key>.json`) |
 | Brief adds | "Not asked for" and "Planned but missing" lists | "Claims" checked against the code |
-| Decisions | "Decisions for you": pick an option or Question | "Author's choices": Agree, Disagree, or Question |
+| Decisions | "Decisions for you": pick an option or Question (trade-offs that are not risks) | "Author's choices": Agree, Disagree, or Question (choices that are not risks) |
 | Gate | "Ready for review" / "Not ready:" | "Approve" / "Comment:" / "Request changes:" |
+| Risks | OK, Needs fix, or Question; a risk with several fixes: OK, one named fix, or Question | the same (a chosen fix is Needs fix: Request changes) |
 | Copy buttons | "Copy fix brief" (for an agent), "Copy PR description" | "Copy review" (Markdown), "Copy for GitHub" (JSON, per PR with a context) |
 | Verification | the table you write (what ran) | a generated CI block (checks of the head commit), threads already on GitHub |
 | Understanding check | 2–3 open questions before the page; unexplained gaps go into the brief (`references/understanding-check.md`) | 2–3 open questions after reading, before the verdict; a gap the code causes becomes a question for the author |
@@ -62,7 +70,7 @@ as `Intent:`. The map returns "Not asked for" and "Planned but missing"; you wri
 ## `self`: the PR description
 
 "Copy PR description" (beside "Copy fix brief", `self` only) copies Markdown the page builds from the brief: Summary, Contract
-changes, Risks, Decisions (the option the reader chose, else the recommended one), Not tested, Where to start, Verification.
+changes, Risks (a risk with several fixes ends in the fix the reader chose, else the recommended one), Decisions (the option the reader chose, else the recommended one), Not tested, Where to start, Verification.
 When the user asks to update the PR body:
 
 1. Ask them to press the button and paste the Markdown (or build the same sections yourself from the brief if they ask you to).

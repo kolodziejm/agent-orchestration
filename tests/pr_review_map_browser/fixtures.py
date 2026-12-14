@@ -1058,6 +1058,22 @@ REVIEW_DECISIONS = """<h3>Author's choices</h3>
 REVIEW_NARRATIVE = re.sub(r'<h3>Decisions for you</h3>\s*<ol class="decisions">.*?</ol>', lambda _: REVIEW_DECISIONS, BRIEF_NARRATIVE, flags=re.DOTALL).replace(
     "Brief sample", "Review sample")
 assert "data-chosen" in REVIEW_NARRATIVE
+# The same briefs with fixes on two risks: risk-2 can be fixed in two ways (the first recommended, its text with a code link), risk-3 in three
+# (none recommended); risk-1 has one way and stays as it was.
+RISK2 = '<li id="risk-2" class="sev-m"><span class="sev">Medium</span> <span class="who tag c-B">B</span> A retry after the timeout can list items twice <code>src/api/items.ts:3-6</code></li>'
+RISK3 = '<li id="risk-3" class="sev-l"><span class="sev">Low</span> <span class="who tag c-C">C</span> The list shows a blank row for an empty name <code>web/ItemList.tsx:2-3</code></li>'
+assert RISK2 in BRIEF_NARRATIVE and RISK3 in BRIEF_NARRATIVE
+FIX_RISK2 = RISK2[:-len("</li>")] + """
+      <details class="risk-fixes"><summary>Fixes (2)</summary><ul>
+        <li data-fix="Dedupe" class="rec">Recommended: drop repeats by id on the server <code>src/api/items.ts:8-9</code>; costs one sort.</li>
+        <li data-fix="Longer timeout">Raise the timeout to 6 s; errors show later.</li>
+      </ul></details></li>"""
+FIX_RISK3 = RISK3[:-len("</li>")] + """
+      <details class="risk-fixes"><summary>Fixes (3)</summary><ul>
+        <li data-fix="Hide row">Hide the row.</li><li data-fix="Placeholder">Show a placeholder name.</li><li data-fix="Trim name">Reject empty names on save.</li>
+      </ul></details></li>"""
+FIXES_NARRATIVE = BRIEF_NARRATIVE.replace(RISK2, FIX_RISK2).replace(RISK3, FIX_RISK3).replace("Brief sample", "Fixes sample")
+FIXES_REVIEW_NARRATIVE = REVIEW_NARRATIVE.replace(RISK2, FIX_RISK2).replace(RISK3, FIX_RISK3).replace("Review sample", "Fixes review sample")
 
 # The brief of a colleague's change with its claims (assemble.py --mode review), and of your own with the intent lists (self): the
 # viewer's chips, the copied review and fix brief, and the PR description (Not tested, Verification) are read from these.
@@ -1178,6 +1194,11 @@ def brief(d: Path) -> dict:
         (d / name).mkdir()
         (d / name / "narrative.html").write_text(narrative, encoding="utf-8")
         assemble(d / "graphs.json", d / "diffs.json", d / name / "narrative.html", f"{name.title()} sample", d / name / "review.html",
+                 extra=("--mode", mode, "--spot-check", "0"))
+    for name, narrative, mode in (("fixes", FIXES_NARRATIVE, "self"), ("fixes-review", FIXES_REVIEW_NARRATIVE, "review")):
+        (d / name).mkdir()
+        (d / name / "narrative.html").write_text(narrative, encoding="utf-8")
+        assemble(d / "graphs.json", d / "diffs.json", d / name / "narrative.html", {"fixes": "Fixes sample", "fixes-review": "Fixes review sample"}[name], d / name / "review.html",
                  extra=("--mode", mode, "--spot-check", "0"))
     return {"page": str(large), "small": str(small), "spot": str(spot), "review": str(review_dir / "review.html"),
             "intent": str(d / "intent" / "review.html"), "claims": str(d / "claims" / "review.html")}
@@ -1318,7 +1339,172 @@ def github(d: Path) -> dict:
     return {"page": str(out), "since": str(since), "single": str(single)}
 
 
+def scenarios(d: Path) -> dict:
+    """A scenario-first page with an old-line risk and a two-step user flow."""
+    repo = new_repo(d / "repo")
+    commit(repo, {"README.md": "# Upload\n",
+                  "src/upload.ts": "export function upload(file: string) {\n  return file;\n}\n"}, "base")
+    git(repo, "checkout", "-q", "-b", "feat/upload")
+    commit(repo, {
+        "src/upload.ts": "export function upload(files: string[]) {\n  if (files.length > 10) throw new Error('too many files');\n  return files;\n}\n",
+        "src/upload.test.ts": "import { upload } from './upload';\ntest('upload', () => expect(upload(['a'])).toEqual(['a']));\n",
+    }, "Allow a batch")
+    out = page(d, repo, [("A", "main...feat/upload", "A #9")], "Batch uploads", narrative=SMALL_NARRATIVE)
+    graph = json.loads((d / "graphs.json").read_text(encoding="utf-8"))
+    nodes = {n["path"]: n for n in graph["prs"][0]["nodes"]}
+    payload = {
+        "overview": "Uploads now accept batches of files. The server validates the batch before returning it.",
+        "stories": [{
+            "title": "Batch upload", "summary": "A user selects more than one file and uploads them together.",
+            "rows": [["Upload", "One file per request", "A batch in one request"]],
+            "why": "One request keeps the selection together and gives the server a single place to validate the batch.",
+            "steps": [
+                {"label": "Select files", "title": "The caller sends a batch", "body": "The request accepts a list of files instead of requiring a separate upload for each one.",
+                 "ref": "A:src/upload.ts", "line": 1},
+                {"label": "Validate", "title": "The server applies the batch rule", "body": "Validation happens before the batch is returned to the caller.",
+                 "ref": "A:src/upload.ts", "line": 2},
+            ],
+            "tests": ["A:src/upload.test.ts"],
+        }],
+        "review": [{
+            "id": "risk-upload-size", "kind": "Risk", "level": "Medium", "title": "Large batches may use more memory",
+            "body": "The new list can contain more files than the previous single-file request.",
+            "ref": "A:src/upload.ts", "line": 2, "side": "old", "stories": [0],
+            "type": "Technical", "when": "Before merge",
+            "recommendation": "Add a maximum batch size and return a clear validation error.",
+            "why": "A small explicit limit bounds memory use and makes oversize requests predictable.",
+            "effort": "Low", "codeChange": "Add a limit to the request validation.",
+            "verify": "Test a batch at the limit and one above it.",
+            "alternatives": [{"action": "Keep the current behavior.", "tradeoff": "Preserves flexibility but leaves memory use unbounded.",
+                              "verify": "Load test the largest expected batch."}],
+        }],
+        "verification": [{"pr": "A", "sha": "abc1234", "tests": "ran", "browser": "n/a",
+                          "device": "n/a", "ci": "ran", "details": "Unit tests passed."}],
+    }
+    data = d / "scenarios.json"
+    data.write_text(json.dumps(payload), encoding="utf-8")
+    assemble(d / "graphs.json", d / "diffs.json", d / "narrative.html", "Batch uploads", out,
+             extra=("--spot-check", "0", "--scenarios", data))
+    return {"page": str(out)}
+
+
+def guided(d: Path) -> dict:
+    """Authored stack and colleague-review pages for the guided journey UI."""
+    stack(d)
+    # Give this fixture a five-layer UI PR without changing the general stack fixture
+    # consumed by the existing graph-workspace suites.
+    repo_stack = d / "repo"
+    git(repo_stack, "checkout", "-q", "feat/c")
+    commit(repo_stack, {"web/ui/empty-state.ts": "export const emptyState = 'No items';\n"}, "Add empty state copy")
+    graph, diffs = d / "graphs.json", d / "diffs.json"
+    script("build_graph.py", "--out", graph,
+           "--pr", "A", repo_stack, "main...feat/a", "--name", "A", "A #101",
+           "--pr", "B", repo_stack, "feat/a...feat/b", "--name", "B", "B #102",
+           "--pr", "C", repo_stack, "feat/b...feat/c", "--name", "C", "C #103",
+           "--overlay", d / "overlay.json", "--no-manifest")
+    script("gen_diffs.py", "--graph", graph, "--out", diffs,
+           "--pr", "A", repo_stack, "main...feat/a",
+           "--pr", "B", repo_stack, "feat/a...feat/b",
+           "--pr", "C", repo_stack, "feat/b...feat/c", "--strict", "--no-manifest")
+    stack_data = {
+        "overview": "A small catalog change adds a shared item contract, an API route, and a client view.",
+        "journey": {"prs": {
+            "A": {"short": "Item service", "group": "Browse items", "goal": "Return a consistent list of catalog items.",
+                  "source": "Inferred from the diff", "evidence": "The service creates two typed items.",
+                  "fit": "The controller and client consume this shared item list.",
+                  "before": "Items had no shared list service.", "after": "The service returns typed items.",
+                  "focus": ["Does every returned item follow the shared contract?"],
+                  "layers": [{"label": "Typed item list", "file": "A:src/logic/item.service.ts", "detail": "Builds the list using the shared item contract."}],
+                  "tests": ["A:src/logic/item.service.spec.ts"],
+                  "examples": [
+                      {"title": "Single item", "input": "A catalog has one item.", "before": "No shared list exists.", "after": "The service returns one typed item."},
+                      {"title": "Empty catalog", "input": "A catalog has no items.", "before": "No defined list result.", "after": "The service can return an empty list."}]},
+            "B": {"short": "Items API", "group": "Browse items", "goal": "Expose the item list through the API.", "source": "Inferred from the diff",
+                  "evidence": "The controller calls the service and registers a route.", "before": "The API has no item list endpoint.", "after": "GET /items returns the service result.", "fit": "The web client can request the server route.",
+                  "focus": ["Does the route return the service result?"],
+                  "layers": [{"label": "HTTP handler", "file": "B:src/rest/item.controller.ts", "detail": "Returns items from the shared service."},
+                             {"label": "Route", "file": "B:src/rest/routes.ts", "detail": "Makes the handler reachable at /items."}],
+                  "tests": ["B:src/rest/item.controller.spec.ts"],
+                  "examples": [{"title": "List request", "input": "A client requests GET /items.", "before": "No route handles the request.", "after": "The handler returns the service list."}]},
+            "C": {"short": "Item list UI", "group": "Browse items", "goal": "Render server items in the web client.", "source": "Inferred from the diff", "fit": "The client consumes the endpoint introduced in the previous PR.",
+                  "evidence": "The view calls the item hook and displays each name.", "before": "The web client has no item list view.", "after": "The view renders names returned by the API.", "focus": ["Does the view display every returned item?"],
+                  "layers": [{"label": "List view", "file": "C:web/ui/ItemList.tsx", "detail": "Renders the returned item names."},
+                             {"label": "Data hook", "file": "C:web/ui/useItems.ts", "detail": "Fetches the API list."},
+                             {"label": "View test", "file": "C:web/ui/ItemList.test.tsx", "detail": "Covers the list view."},
+                             {"label": "Catalog label", "file": "C:web/locales/en.json", "detail": "Names the catalog in the English locale."},
+                             {"label": "Empty state", "file": "C:web/ui/empty-state.ts", "detail": "Provides copy when the catalog has no items."}],
+                  "tests": ["C:web/ui/ItemList.test.tsx"],
+                  "examples": [{"title": "Two items", "input": "The API returns Mug and Plate.", "before": "The page shows no catalog list.", "after": "The page displays Mug and Plate."}]}
+        }},
+        "stories": [{"title": "Browse catalog items", "short": "Browse items", "group": "Browse items",
+                     "summary": "A customer opens the catalog and sees items from the server.",
+                     "rows": [["Catalog list", "No shared list", "Typed server list in the web view"]],
+                     "why": "A shared contract connects the service, API, and client.",
+                     "steps": [
+                         {"label": "Build list", "title": "The service returns typed items", "body": "The service builds the common item list.", "ref": "A:src/logic/item.service.ts", "line": 3},
+                         {"label": "Serve list", "title": "The API exposes the service", "body": "The route returns the list to a client.", "ref": "B:src/rest/item.controller.ts", "line": 3},
+                         {"label": "Render list", "title": "The client displays item names", "body": "The view renders data returned by the API.", "ref": "C:web/ui/ItemList.tsx", "line": 3}],
+                     "tests": ["A:src/logic/item.service.spec.ts", "B:src/rest/item.controller.spec.ts", "C:web/ui/ItemList.test.tsx"],
+                     "examples": [["A", 0]]}],
+        "review": [{"id": "empty-list", "kind": "Risk", "level": "Medium", "title": "The client may not handle an empty list", "body": "The hook returns the API response without checking whether it contains an array.",
+                    "ref": "C:web/ui/useItems.ts", "line": 1, "stories": [0],
+                    "examples": [{"title": "Unexpected response", "input": "The endpoint returns null.", "result": "The view may fail when it tries to map the response.", "takeaway": "Confirm the API always returns an array or handle the empty response."}],
+                    "type": "Technical", "when": "Before merge", "recommendation": "Handle an absent item list as an empty array.", "why": "The view expects an array with map.", "effort": "Small", "codeChange": "Default the response to an empty list.", "verify": "Test a null or empty response.",
+                    "alternatives": [], "comment": "Could this handle a null response from the API?"}],
+        "verification": []
+    }
+    source = d / "guided-scenarios.json"
+    source.write_text(json.dumps(stack_data), encoding="utf-8")
+    guided_page = d / "guided.html"
+    assemble(d / "graphs.json", d / "diffs.json", d / "narrative.html", "Stack sample", guided_page,
+             extra=("--spot-check", "0", "--scenarios", source))
+
+    # A separate one-PR review page exercises colleague-review metadata and comment export.
+    pd = d / "peer"
+    repo = new_repo(pd / "repo")
+    commit(repo, {"src/limit.ts": "export function allow(qty: number, stock: number) {\n  return qty > 0;\n}\n"}, "base")
+    git(repo, "checkout", "-q", "-b", "feat/limit")
+    commit(repo, {"src/limit.ts": "export function allow(qty: number, stock: number) {\n  return qty > 0 && qty <= stock;\n}\n",
+                  "src/limit.test.ts": "import { allow } from './limit';\ntest('limit', () => expect(allow(1, 2)).toBe(true));\n"}, "Respect stock")
+    page(pd, repo, [("P", "main...feat/limit", "P #42")], "Stock limit")
+    peer_data = {
+        "overview": "The change rejects checkout quantities above the available stock.",
+        "journey": {"prs": {"P": {"short": "Stock limit", "group": "Checkout", "goal": "Reject orders above available stock.",
+                                    "source": "Pull request description", "evidence": "The guard checks quantity against stock.", "fit": "The server guard protects checkout regardless of the client.",
+                                    "before": "Any positive quantity was accepted.", "after": "Only quantities up to stock are accepted.", "focus": ["Does the boundary allow exactly the remaining stock?"],
+                                    "layers": [{"label": "Quantity guard", "file": "P:src/limit.ts", "detail": "Bounds the accepted quantity."},
+                                               {"label": "Regression test", "file": "P:src/limit.test.ts", "detail": "Exercises the checkout rule."}],
+                                    "tests": ["P:src/limit.test.ts"],
+                                    "examples": [{"title": "Within stock", "input": "A buyer orders 2 of 3 items.", "before": "The order is accepted.", "after": "The order remains accepted."}] }},
+                    "peer": {"author": "sample-author", "repo": "example/shop", "base": "main", "head": "stock-limit",
+                             "url": "https://example.com/pull/42", "status": "Open", "description": "Prevent orders above stock.",
+                             "claims": [{"claim": "Excess quantities are rejected.", "status": "Verified", "evidence": "The guard compares quantity with stock.", "file": "P:src/limit.ts", "line": 2}],
+                             "discussion": [], "recommendation": "Comment", "reason": "The boundary needs a clear response."}},
+        "stories": [{"title": "Check stock", "summary": "A buyer cannot order above available stock.", "rows": [["Quantity", "Unbounded", "Limited to stock"]], "why": "The server enforces the limit.",
+                     "steps": [{"label": "Validate", "title": "The server checks stock", "body": "The guard rejects quantities above available stock.", "ref": "P:src/limit.ts", "line": 2}], "tests": ["P:src/limit.test.ts"]}],
+        "review": [{"id": "stock-boundary", "kind": "Decision", "level": "", "title": "Clarify the stock boundary", "body": "The patch does not state how a rejected quantity is presented.",
+                    "ref": "P:src/limit.ts", "line": 2, "side": "new", "stories": [0], "type": "Product", "when": "Before merge", "recommendation": "Define the client message for rejected quantities.", "why": "Product behavior for the rejection response is not specified.", "effort": "Small", "codeChange": "Add the agreed rejection message to the client.", "verify": "Confirm the expected client response.", "alternatives": [],
+                    "comment": "Could the response explain how many items are available?", "examples": [{"title": "Over stock", "input": "A buyer requests 4 while 3 are available.", "result": "The order is rejected without explaining the limit.", "takeaway": "Confirm the response the buyer should see."}]}]
+    }
+    peer_source = pd / "peer-scenarios.json"
+    peer_source.write_text(json.dumps(peer_data), encoding="utf-8")
+    peer_page = pd / "peer.html"
+    assemble(pd / "graphs.json", pd / "diffs.json", pd / "narrative.html", "Stock limit", peer_page,
+             extra=("--mode", "review", "--spot-check", "0", "--scenarios", peer_source))
+    self_data = json.loads(json.dumps(peer_data))
+    del self_data["journey"]["peer"]
+    self_source = pd / "self-scenarios.json"
+    self_source.write_text(json.dumps(self_data), encoding="utf-8")
+    self_page = d / "single-self.html"
+    assemble(pd / "graphs.json", pd / "diffs.json", pd / "narrative.html", "Stock limit", self_page,
+             extra=("--spot-check", "0", "--scenarios", self_source))
+    # Place the peer page beside the stack fixture for the suite's stable URL layout.
+    shutil.copy2(peer_page, d / "peer.html")
+    return {"page": str(guided_page), "peer": str(d / "peer.html"), "singleSelf": str(self_page)}
+
+
 FIXTURES = {"stack": stack, "big": big, "hub": hub, "sfc": sfc, "addon": addon, "sec": sec, "plan": plan, "theme": theme, "brief": brief, "screens": screens,
+            "scenarios": scenarios, "guided": guided,
             "github": github}
 
 
