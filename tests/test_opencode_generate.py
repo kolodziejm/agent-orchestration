@@ -122,9 +122,9 @@ class OpenCodeGenerateTests(unittest.TestCase):
             self.assertEqual(worker.count("---"), 2)
             self.assertEqual(complex_worker.count("---"), 2)
 
-            openai = json.loads((output / "profiles" / "openai" / "agent-routing.json").read_text())
+            openai = json.loads((output / "profiles" / "opencode-openai-deepseek" / "agent-routing.json").read_text())
             self.assertEqual(openai["agent"]["worker"]["variant"], "high")
-            self.assertEqual(openai["agent"]["worker-complex"]["variant"], "max")
+            self.assertEqual(openai["agent"]["worker-complex"]["variant"], "high")
             self.assertNotIn("spec-writer", openai["agent"])
 
             self.assertFalse((output / "profiles" / "_shared").exists())
@@ -149,16 +149,16 @@ class OpenCodeGenerateTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
 
             control_plane = json.loads(
-                (output / "profiles" / "openai" / "control-plane.json").read_text()
+                (output / "profiles" / "opencode-openai-deepseek" / "control-plane.json").read_text()
             )
             self.assertEqual(
                 control_plane,
                 {
-                    "primary": {"model": "openai/gpt-6.1-sol", "variant": "medium"},
+                    "primary": {"model": "openai/gpt-6.3-astra", "variant": "high"},
                     "small_model": "openai/gpt-6-luna",
                     "builtins": {
-                        "build": {"model": "openai/gpt-6.1-sol", "variant": "medium"},
-                        "plan": {"model": "openai/gpt-6.1-sol", "variant": "high"},
+                        "build": {"model": "openai/gpt-6.3-astra", "variant": "high"},
+                        "plan": {"model": "openai/gpt-6.3-astra", "variant": "high"},
                     },
                 },
             )
@@ -177,7 +177,7 @@ class OpenCodeGenerateTests(unittest.TestCase):
     def test_generator_rejects_a_typoed_harness_value_instead_of_silently_dropping_the_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = build_temp_repo(Path(directory) / "repo")
-            broken_profile = repo / "profiles" / "glm.toml"
+            broken_profile = repo / "profiles" / "local.toml"
             set_toml_top_level_key(broken_profile, "harness", "opencde")
 
             result = subprocess.run(
@@ -211,7 +211,7 @@ class OpenCodeGenerateTests(unittest.TestCase):
         """An empty profile set would make the installer uninstall every managed profile."""
         with tempfile.TemporaryDirectory() as directory:
             repo = build_temp_repo(Path(directory) / "repo")
-            for name in ("openai.toml", "glm.toml", "qwen-local.toml"):
+            for name in ("opencode-openai-deepseek.toml", "local.toml"):
                 set_toml_top_level_key(repo / "profiles" / name, "harness", "codex")
             # profiles/claude.toml already declares harness = "claude-code".
 
@@ -300,7 +300,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             target = root / "target"
             subprocess.run([sys.executable, str(GENERATE), "--output", str(generated)], check=True)
 
-            config_path = target / "profiles" / "openai" / "opencode.json"
+            config_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
             config_path.parent.mkdir(parents=True)
             legacy_core = str(target / "profiles" / "_shared" / "orchestration-core.md")
             config_path.write_text(
@@ -346,7 +346,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "target"
-            config_path = target / "profiles" / "openai" / "opencode.json"
+            config_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
             config_path.parent.mkdir(parents=True)
             original = {
                 "model": "user/primary",
@@ -383,7 +383,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             target = root / "target"
             subprocess.run([sys.executable, str(GENERATE), "--output", str(generated)], check=True)
 
-            profile = target / "profiles" / "openai"
+            profile = target / "profiles" / "opencode-openai-deepseek"
             profile.mkdir(parents=True)
             config_path = profile / "opencode.json"
             config_path.write_text(
@@ -401,17 +401,17 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             files, _ = install.desired_state(generated, target, adopt=True)
             merged = json.loads(files[config_path])
             self.assertEqual(merged["provider"], {"sentinel": {"enabled": True}})
-            self.assertEqual(merged["model"], "openai/gpt-6.1-sol")
-            self.assertEqual(merged["variant"], "medium")
+            self.assertEqual(merged["model"], "openai/gpt-6.3-astra")
+            self.assertEqual(merged["variant"], "high")
             self.assertEqual(merged["small_model"], "openai/gpt-6-luna")
             self.assertEqual(merged["agent"]["custom-agent"], {"model": "custom/agent"})
             self.assertEqual(
                 merged["agent"]["build"],
-                {"model": "openai/gpt-6.1-sol", "variant": "medium"},
+                {"model": "openai/gpt-6.3-astra", "variant": "high"},
             )
             self.assertEqual(
                 merged["agent"]["plan"],
-                {"model": "openai/gpt-6.1-sol", "variant": "high"},
+                {"model": "openai/gpt-6.3-astra", "variant": "high"},
             )
 
     def test_first_install_reports_unmanaged_role_collision_until_adopted(self):
@@ -448,7 +448,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "target"
-            config_path = target / "profiles" / "openai" / "opencode.json"
+            config_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
             config_path.parent.mkdir(parents=True)
             config_path.write_text(json.dumps({"agent": {"worker": {"model": "user/model"}}}))
 
@@ -480,17 +480,17 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             target = root / "target"
             subprocess.run([sys.executable, str(GENERATE), "--output", str(generated)], check=True)
             generated_profiles = json.loads((generated / "manifest.json").read_text())["profiles"]
-            self.assertIn("openai", generated_profiles)
+            self.assertIn("opencode-openai-deepseek", generated_profiles)
             target.mkdir()
-            profile = target / "profiles" / "glm"
+            profile = target / "profiles" / "local"
             profile.mkdir(parents=True)
             (profile / "opencode.json").write_text(json.dumps({}))
-            self.assertFalse((target / "profiles" / "openai" / "opencode.json").exists())
+            self.assertFalse((target / "profiles" / "opencode-openai-deepseek" / "opencode.json").exists())
 
             files, _ = install.desired_state(generated, target)
 
             installed = json.loads(files[target / install.MANIFEST_NAME])
-            self.assertEqual(installed["profiles"], ["glm"])
+            self.assertEqual(installed["profiles"], ["local"])
 
     def test_merge_preserves_unrelated_config_and_removes_stale_managed_roles(self):
         install = load_install_module()
@@ -507,7 +507,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             previous = {
                 "format_version": 1,
                 "roles": ["worker", "obsolete-managed-role"],
-                "profiles": ["openai", "glm", "retired-profile"],
+                "profiles": ["opencode-openai-deepseek", "local", "retired-profile"],
             }
             target.mkdir()
             (target / install.MANIFEST_NAME).write_text(json.dumps(previous))
@@ -530,7 +530,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
                 (profile / "opencode.json").write_text(json.dumps(config))
 
             files, deletions = install.desired_state(generated, target)
-            openai_path = target / "profiles" / "openai" / "opencode.json"
+            openai_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
             merged = json.loads(files[openai_path])
             self.assertEqual(merged["provider"], {"sentinel": {"enabled": True}})
             self.assertIn("custom-agent", merged["agent"])
@@ -551,7 +551,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             manifest = json.loads((generated / "manifest.json").read_text())
             previous = dict(manifest)
             current = dict(manifest)
-            current["profiles"] = [name for name in manifest["profiles"] if name != "glm"]
+            current["profiles"] = [name for name in manifest["profiles"] if name != "local"]
             (generated / "manifest.json").write_text(json.dumps(current))
             target.mkdir()
             (target / install.MANIFEST_NAME).write_text(json.dumps(previous))
@@ -573,13 +573,13 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
                 (profile / "orchestration.md").write_text("managed")
 
             files, deletions = install.desired_state(generated, target)
-            glm_config = json.loads(files[target / "profiles" / "glm" / "opencode.json"])
+            glm_config = json.loads(files[target / "profiles" / "local" / "opencode.json"])
             self.assertEqual(glm_config["agent"], {"custom-agent": {"model": "custom/model"}})
-            self.assertIn(target / "profiles" / "glm" / "orchestration.md", deletions)
+            self.assertIn(target / "profiles" / "local" / "orchestration.md", deletions)
 
-            (target / "profiles" / "glm" / "opencode.json").unlink()
+            (target / "profiles" / "local" / "opencode.json").unlink()
             _, deletions_without_config = install.desired_state(generated, target)
-            self.assertIn(target / "profiles" / "glm" / "orchestration.md", deletions_without_config)
+            self.assertIn(target / "profiles" / "local" / "orchestration.md", deletions_without_config)
 
     def test_symlinked_destination_is_rejected_before_diff_can_disclose_contents(self):
         install = load_install_module()
@@ -590,7 +590,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             secret.write_text("TOP_SECRET_SHOULD_NOT_APPEAR")
             (target / "agents").mkdir(parents=True)
             (target / "agents" / "worker.md").symlink_to(secret)
-            for name in ("openai", "glm"):
+            for name in ("opencode-openai-deepseek", "local"):
                 profile = target / "profiles" / name
                 profile.mkdir(parents=True)
                 (profile / "opencode.json").write_text("{}")
@@ -621,7 +621,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             fake_home.mkdir(parents=True)
             target = root / "target"
             originals = {}
-            for name in ("openai", "glm"):
+            for name in ("opencode-openai-deepseek", "local"):
                 profile = target / "profiles" / name
                 profile.mkdir(parents=True)
                 config_path = profile / "opencode.json"
@@ -662,7 +662,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             fake_home = root / "fake-home"
             fake_home.mkdir()
             target = root / "target"
-            for name in ("openai", "glm"):
+            for name in ("opencode-openai-deepseek", "local"):
                 profile = target / "profiles" / name
                 profile.mkdir(parents=True)
                 (profile / "opencode.json").write_text("{}")
@@ -675,7 +675,7 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
             with mock.patch.object(Path, "home", return_value=fake_home):
                 with mock.patch.object(install, "datetime", fake_datetime):
                     install.install(target, dry_run=False, validate=False)
-                    (target / "profiles" / "openai" / "opencode.json").write_text("{}")
+                    (target / "profiles" / "opencode-openai-deepseek" / "opencode.json").write_text("{}")
                     install.install(target, dry_run=False, validate=False)
 
             backups = list(
@@ -988,7 +988,7 @@ class OpenCodeInstallTimeoutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             target = root / "target"
-            config_path = target / "profiles" / "openai" / "opencode.json"
+            config_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
             config_path.parent.mkdir(parents=True)
             original = json.dumps({"sentinel": "keep"})
             config_path.write_text(original)
@@ -1036,12 +1036,12 @@ class OpenCodeInstallValidationTests(unittest.TestCase):
             target = root / "target"
             subprocess.run([sys.executable, str(GENERATE), "--output", str(generated)], check=True)
             generated_profiles = json.loads((generated / "manifest.json").read_text())["profiles"]
-            self.assertIn("openai", generated_profiles)
+            self.assertIn("opencode-openai-deepseek", generated_profiles)
             target.mkdir()
-            profile = target / "profiles" / "glm"
+            profile = target / "profiles" / "local"
             profile.mkdir(parents=True)
             (profile / "opencode.json").write_text(json.dumps({}))
-            self.assertFalse((target / "profiles" / "openai" / "opencode.json").exists())
+            self.assertFalse((target / "profiles" / "opencode-openai-deepseek" / "opencode.json").exists())
 
             validation_calls = []
 
@@ -1073,10 +1073,10 @@ class OpenCodeInstallValidationTests(unittest.TestCase):
                     Path(call[1]["env"]["OPENCODE_CONFIG"]).parent.name
                     for call in validation_calls
                 },
-                {"glm"},
+                {"local"},
             )
             self.assertNotIn(
-                "openai",
+                "opencode-openai-deepseek",
                 {
                     Path(call[1]["env"]["OPENCODE_CONFIG"]).parent.name
                     for call in validation_calls

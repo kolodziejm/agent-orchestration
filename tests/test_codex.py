@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GENERATE = ROOT / "harnesses" / "codex" / "generate.py"
 ROUTING = ROOT / "policy" / "routing.toml"
-OPENAI_PROFILE = ROOT / "profiles" / "openai.toml"
+OPENAI_PROFILE = ROOT / "profiles" / "codex.toml"
 
 
 def build_temp_repo(destination: Path) -> Path:
@@ -70,7 +70,7 @@ class CodexGenerateContractTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "codex"
-            generate_snapshot(output, profile="openai")
+            generate_snapshot(output, profile="codex")
 
             for role, config in routing["roles"].items():
                 with (output / "agents" / f"{role}.toml").open("rb") as handle:
@@ -88,18 +88,18 @@ class CodexGenerateContractTests(unittest.TestCase):
         """This test will fail when Codex output omits primary and built-in profile intent."""
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "codex"
-            generate_snapshot(output, profile="openai")
+            generate_snapshot(output, profile="codex")
 
             with (output / "control-plane.toml").open("rb") as handle:
                 control_plane = tomllib.load(handle)
             self.assertEqual(
                 control_plane,
                 {
-                    "primary": {"model": "gpt-6.1-sol", "effort": "medium"},
+                    "primary": {"model": "gpt-6.3-astra", "effort": "high"},
                     "small_model": "gpt-6-luna",
                     "builtins": {
-                        "build": {"model": "gpt-6.1-sol", "effort": "medium"},
-                        "plan": {"model": "gpt-6.1-sol", "effort": "high"},
+                        "build": {"model": "gpt-6.3-astra", "effort": "high"},
+                        "plan": {"model": "gpt-6.3-astra", "effort": "high"},
                     },
                 },
             )
@@ -110,7 +110,7 @@ class CodexGenerateContractTests(unittest.TestCase):
             output = Path(directory) / "codex"
             generate_snapshot(output)
 
-            primary = {"model": "gpt-6.3-astra", "effort": "medium"}
+            primary = {"model": "gpt-6.3-astra", "effort": "high"}
             self.assertEqual(
                 tomllib.loads((output / "control-plane.toml").read_text()),
                 {
@@ -165,11 +165,11 @@ class CodexGenerateContractTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             generator.codex_model("deepseek/deepseek-v4-flash")
 
-    def test_generator_rejects_pi_only_profile_before_generation(self):
-        """This test will fail when Codex consumes a profile reserved for Pi."""
+    def test_generator_rejects_claude_only_profile_before_generation(self):
+        """This test will fail when Codex consumes a profile reserved for Claude."""
         with tempfile.TemporaryDirectory() as directory:
             result = subprocess.run(
-                [sys.executable, str(GENERATE), "--profile", "deepseek", "--output", str(Path(directory) / "codex")],
+                [sys.executable, str(GENERATE), "--profile", "claude", "--output", str(Path(directory) / "codex")],
                 cwd=ROOT, text=True, capture_output=True,
             )
             self.assertNotEqual(result.returncode, 0)

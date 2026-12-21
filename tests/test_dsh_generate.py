@@ -16,7 +16,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 GENERATE = ROOT / "harnesses" / "dsh" / "generate.py"
 ROUTING = ROOT / "policy" / "routing.toml"
-PROFILE = ROOT / "profiles" / "dsh.toml"
+PROFILE = ROOT / "profiles" / "archive" / "dsh.toml"
 TEMPLATE = ROOT / "harnesses" / "dsh" / "templates" / "preset-plugins.yml"
 SHELL = "bash"
 
@@ -255,7 +255,7 @@ class DshGenerateContractTests(unittest.TestCase):
         """REGRESSION CONTRACT: dsh refuses a foreign profile before writing output; TEST LAYER: generator failure test."""
         with tempfile.TemporaryDirectory() as directory:
             repo = build_temp_repo(Path(directory) / "repo")
-            profile = repo / "profiles" / "dsh.toml"
+            profile = repo / "profiles" / "archive" / "dsh.toml"
             profile.write_text(profile.read_text().replace('harness = "dsh"', 'harness = "pi"'))
             output = Path(directory) / "out" / "dsh"
             result = subprocess.run(

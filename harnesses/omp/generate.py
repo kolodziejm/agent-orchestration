@@ -27,6 +27,7 @@ PROFILES = {
     "openai": ("openai.toml", "openai", {"openai"}),
     "deepseek": ("deepseek.toml", "deepseek", {"deepseek"}),
     "glm": ("pi-glm.toml", "pi-glm", {"zai"}),
+    "mistral-local": ("pi-mistral-local.toml", "pi-mistral-local", {"omlx"}),
 }
 SAFE_TOKEN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -54,11 +55,11 @@ def generate(output: Path, name: str) -> None:
     if name not in PROFILES:
         raise SystemExit(f"Unsupported OMP profile: {name!r}")
     source_name, expected_name, providers = PROFILES[name]
-    profile_path = ROOT / "profiles" / source_name
+    profile_path = ROOT / "profiles" / "archive" / source_name
     profile = load(profile_path)
     if profile.get("name") != expected_name:
         raise SystemExit(f"OMP profile source {profile_path} must declare name = {expected_name!r}")
-    if name in {"deepseek", "glm"} and profile.get("harness") != "pi":
+    if name in {"deepseek", "glm", "mistral-local"} and profile.get("harness") != "pi":
         raise SystemExit(f"OMP profile source {profile_path} must declare harness = \"pi\"")
     routing = load(ROOT / "policy" / "routing.toml")
     roles = routing.get("roles")

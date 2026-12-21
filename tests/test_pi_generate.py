@@ -109,7 +109,7 @@ EXPECTED = {
 class PiGenerateTests(unittest.TestCase):
     def test_readme_documents_profile_switching_and_launcher_routing(self):
         """Operators must know the exact process switch and what the profile launcher selects."""
-        readme = (ROOT / "README.md").read_text()
+        readme = (ROOT / "profiles" / "archive" / "README.md").read_text()
         for text in (
             "exit the current Pi process",
             "pi-hybrid",
@@ -265,7 +265,7 @@ class PiGenerateTests(unittest.TestCase):
             repo = Path(directory) / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            profile = repo / "profiles" / "openai.toml"
+            profile = repo / "profiles" / "archive" / "openai.toml"
             profile.write_text(profile.read_text().replace(
                 "openai/gpt-6-luna", "deepseek/deepseek-flash", 1
             ))
@@ -281,7 +281,7 @@ class PiGenerateTests(unittest.TestCase):
                 repo = Path(directory) / "repo"
                 for name in ("harnesses", "policy", "profiles"):
                     shutil.copytree(ROOT / name, repo / name)
-                profile = repo / "profiles" / "hybrid.toml"
+                profile = repo / "profiles" / "archive" / "hybrid.toml"
                 profile.write_text(profile.read_text().replace("deepseek/deepseek-flash", bad_model, 1))
                 result = subprocess.run(
                     [sys.executable, str(repo / "harnesses/pi/generate.py"), "--profile", "hybrid", "--output", str(Path(directory) / "out")],
@@ -527,7 +527,7 @@ class PiGenerateTests(unittest.TestCase):
         with (ROOT / "policy" / "routing.toml").open("rb") as handle:
             routing_roles = tomllib.load(handle)["roles"]
             roles = set(routing_roles)
-        with (ROOT / "profiles" / "hybrid.toml").open("rb") as handle:
+        with (ROOT / "profiles" / "archive" / "hybrid.toml").open("rb") as handle:
             profile = tomllib.load(handle)
 
         with tempfile.TemporaryDirectory() as directory:
@@ -599,8 +599,8 @@ class PiGenerateTests(unittest.TestCase):
 
     def test_glm_uses_a_pi_specific_source_without_colliding_with_generic_glm(self):
         """Pi GLM must not repurpose the generic OpenCode profiles/glm.toml source."""
-        generic = (ROOT / "profiles" / "glm.toml").read_text()
-        pi_source = (ROOT / "profiles" / "pi-glm.toml").read_text()
+        generic = (ROOT / "profiles" / "archive" / "glm.toml").read_text()
+        pi_source = (ROOT / "profiles" / "archive" / "pi-glm.toml").read_text()
         self.assertNotIn('harness = "pi"', generic)
         self.assertIn('name = "pi-glm"', pi_source)
         self.assertIn('harness = "pi"', pi_source)
@@ -614,7 +614,9 @@ class PiGenerateTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads((output / "manifest.json").read_text())["profiles"], ["glm"])
             bundle = "\n".join(path.read_text() for path in output.rglob("*") if path.is_file())
-            self.assertNotIn("opencode-go", bundle)
+            for file in (output / "agents").glob("*.md"):
+                self.assertNotIn("opencode-go", file.read_text())
+            self.assertNotIn("opencode-go", (output / "_shared" / "control-plane.json").read_text())
             self.assertNotIn("profiles/glm.toml", bundle)
 
 

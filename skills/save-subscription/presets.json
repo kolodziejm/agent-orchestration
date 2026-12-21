@@ -1,84 +1,23 @@
 {
-  "deepseek": {
-    "providerInstanceId": "opencode",
+  "local": {
+    "providerInstanceId": "local",
     "roles": {
       "worker": {
-        "model": "deepseek/deepseek-flash",
+        "model": "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         "readOnly": false,
         "options": {
-          "variant": "high"
-        }
-      },
-      "worker-complex": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": false,
-        "options": {
-          "variant": "max"
+          "variant": "low"
         }
       },
       "validator": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": true,
-        "options": {
-          "variant": "high"
-        }
-      },
-      "debugger": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": true,
-        "options": {
-          "variant": "max"
-        }
-      },
-      "explorer": {
-        "model": "deepseek/deepseek-flash",
+        "model": "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         "readOnly": true,
         "options": {
           "variant": "low"
         }
       },
-      "planner": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": true,
-        "options": {
-          "variant": "max"
-        }
-      },
-      "design-partner": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": true,
-        "options": {
-          "variant": "high"
-        }
-      },
-      "ux-critic": {
-        "model": "deepseek/deepseek-flash",
-        "readOnly": true,
-        "options": {
-          "variant": "high"
-        }
-      }
-    }
-  },
-  "pi-qwen-local": {
-    "providerInstanceId": "pi",
-    "roles": {
-      "worker": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
-        "readOnly": false,
-        "options": {
-          "variant": "high"
-        }
-      },
-      "validator": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
-        "readOnly": true,
-        "options": {
-          "variant": "high"
-        }
-      },
       "explorer": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "model": "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp",
         "readOnly": true,
         "options": {
           "variant": "low"
@@ -86,28 +25,28 @@
       }
     }
   },
-  "qwen-local": {
+  "deepseek-go": {
     "providerInstanceId": "opencode",
     "roles": {
       "worker": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "model": "opencode-go/deepseek-v4.1-flash",
         "readOnly": false,
         "options": {
           "variant": "high"
         }
       },
       "validator": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "model": "opencode-go/deepseek-v4.1-flash",
         "readOnly": true,
         "options": {
           "variant": "high"
         }
       },
       "explorer": {
-        "model": "lm-studio/qwen/qwen4-35b-a3b",
+        "model": "opencode-go/deepseek-v4.1-flash",
         "readOnly": true,
         "options": {
-          "variant": "low"
+          "variant": "high"
         }
       }
     }

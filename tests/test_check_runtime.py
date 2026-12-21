@@ -14,7 +14,7 @@ SCRIPT = ROOT / "scripts" / "check-runtime"
 def runtime_fixture(target: Path) -> Path:
     with (ROOT / "policy" / "routing.toml").open("rb") as handle:
         routing = tomllib.load(handle)
-    with (ROOT / "profiles" / "openai.toml").open("rb") as handle:
+    with (ROOT / "profiles" / "opencode-openai-deepseek.toml").open("rb") as handle:
         profile = tomllib.load(handle)
     control = profile["control_plane"]
     agents = {
@@ -32,7 +32,7 @@ def runtime_fixture(target: Path) -> Path:
         "small_model": control["small_model"],
         "agent": agents,
     }
-    config_path = target / "profiles" / "openai" / "opencode.json"
+    config_path = target / "profiles" / "opencode-openai-deepseek" / "opencode.json"
     config_path.parent.mkdir(parents=True)
     config_path.write_text(json.dumps(config))
     return config_path
@@ -55,7 +55,7 @@ class CheckRuntimeTests(unittest.TestCase):
             before = config_path.read_bytes()
 
             result = run_check_runtime(
-                ["--profile", "openai", "--config", str(config_path)]
+                ["--profile", "opencode-openai-deepseek", "--config", str(config_path)]
             )
 
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -75,7 +75,7 @@ class CheckRuntimeTests(unittest.TestCase):
             config_path.write_text(json.dumps(config))
 
             result = run_check_runtime(
-                ["--profile", "openai", "--config", str(config_path)]
+                ["--profile", "opencode-openai-deepseek", "--config", str(config_path)]
             )
 
             self.assertNotEqual(result.returncode, 0)
@@ -93,13 +93,13 @@ class CheckRuntimeTests(unittest.TestCase):
             config_path.write_text(json.dumps(config))
 
             result = run_check_runtime(
-                ["--profile", "openai", "--target", str(target)]
+                ["--profile", "opencode-openai-deepseek", "--target", str(target)]
             )
 
             self.assertNotEqual(result.returncode, 0)
             output = result.stdout + result.stderr
             self.assertIn("primary model", output.lower())
-            self.assertIn("openai/gpt-6.1-sol", output)
+            self.assertIn("openai/gpt-6.3-astra", output)
             self.assertIn("wrong/primary", output)
             self.assertNotIn("SECRET_SHOULD_NOT_APPEAR", output)
 

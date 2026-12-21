@@ -1,0 +1,63 @@
+version = 1
+name = "mistral-local"
+addendum = "mistral-local.md"
+
+[control_plane.primary]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+effort = "low"
+
+[control_plane]
+small_model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+
+[control_plane.builtins.build]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+effort = "low"
+
+[control_plane.builtins.plan]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+effort = "low"
+
+[route]
+provider_instance = "opencode"
+native = ["worker-complex", "debugger", "planner", "design-partner", "reviewer", "ux-critic"]
+
+[capabilities]
+native_vision = true
+primary_installable = true
+supported_variants = ["low"]
+
+[models.worker]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.worker-complex]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.validator]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.debugger]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.explorer]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.planner]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.design-partner]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.reviewer]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"
+
+[models.ux-critic]
+model = "omlx/NemoChonk-Nano-95B-A7B-Preview-oQ4e-mtp"
+variant = "low"

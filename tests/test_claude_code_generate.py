@@ -280,7 +280,7 @@ class ClaudeCodeGenerateTests(unittest.TestCase):
     def test_generator_rejects_a_typoed_harness_value_instead_of_silently_ignoring_the_profile(self):
         with tempfile.TemporaryDirectory() as directory:
             repo = build_temp_repo(Path(directory) / "repo")
-            broken_profile = repo / "profiles" / "openai.toml"
+            broken_profile = repo / "profiles" / "local.toml"
             set_toml_top_level_key(broken_profile, "harness", "claude-cod")
 
             result = subprocess.run(

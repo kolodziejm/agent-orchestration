@@ -16,7 +16,7 @@ if str(HARNESSES_DIR) not in sys.path:
 from common import validate_profile
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PROFILE = "openai"
+DEFAULT_PROFILE = "opencode-openai-deepseek"
 
 
 def load_toml(path: Path) -> dict:

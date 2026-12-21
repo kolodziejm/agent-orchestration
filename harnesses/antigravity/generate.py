@@ -66,7 +66,7 @@ def load_toml(path: Path) -> dict:
 
 def load_antigravity_profile() -> dict:
     candidates = []
-    for path in sorted((ROOT / "profiles").glob("*.toml")):
+    for path in sorted((ROOT / "profiles" / "archive").glob("*.toml")):
         profile = load_toml(path)
         harness = profile.get("harness", "opencode")
         if harness not in VALID_HARNESSES:
@@ -170,7 +170,7 @@ def generate_into(output: Path) -> None:
     expected_roles = set(roles)
     validate_profile(
         profile,
-        ROOT / "profiles" / f"{profile['name']}.toml",
+        ROOT / "profiles" / "archive" / f"{profile['name']}.toml",
         expected_roles,
         "antigravity",
         require_role_variants=True,

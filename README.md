@@ -14,8 +14,36 @@ policy/routing.toml + policy/orchestration.md + profiles/*.toml + skills/
                   ↓
            harness generator
                   ↓
-OpenCode / Codex / Claude Code / Antigravity / Pi / OMP / DeepSeek Harness
+OpenCode / Codex / Claude Code
 ```
+
+## Active profiles
+
+| Profile | Primary | Delegation |
+| --- | --- | --- |
+| codex | Astra 6.3 High | Native Codex roles |
+| claude | Opus High | Native Claude Code roles |
+| opencode-openai-deepseek | Astra 6.3 High | Go Flash High for worker, explorer and validator |
+| local | oMLX Nano Low | All nine roles on the local model |
+
+Only top-level TOML files in `profiles/` are active. Historical adapters use
+`profiles/archive/` for regression tests and old evaluations. Default builds
+exclude those adapters. The bundle manifest records every managed role in the
+internal orchestration bundle schema.
+
+T3 uses the OpenCode instance IDs `opencode` and `local`. Run `./scripts/generate`
+and point each instance's `OPENCODE_CONFIG` at the absolute path of its generated
+`build/opencode/profiles/<profile>/t3.json`. If T3 already uses a separate copy,
+back it up and replace it with the generated file after changing profiles.
+To convert a merged profile, run
+`python3 harnesses/opencode/t3_config.py path/to/profile/opencode.json`.
+
+The local override targets oMLX at `http://127.0.0.1:8000/v1`. Store the key
+in `~/.local/state/agent-orchestration/omlx-key` with mode 0600. The generator
+emits only a file reference. OpenCode reads the key at runtime.
+Select the primary model and effort in the T3 thread picker.
+The optional presets `deepseek-go` and `local` delegate only worker, explorer
+and validator. Use them only when the host reports cross-provider support.
 
 ## Sources of truth
 
@@ -71,13 +99,8 @@ carries no instruction artifact and no skills.
 | `build/opencode/` | `agents/<role>.md` (description, mode, permissions), `profiles/<profile>/agent-routing.json` (per-role model/variant), `profiles/<profile>/control-plane.json`, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
 | `build/codex/` | `agents/<role>.toml` (`name`, `description`, `developer_instructions`, `model`, `model_reasoning_effort`, `sandbox_mode`), `control-plane.toml`, `AGENTS.md` policy section, `skills/<name>/` |
 | `build/claude-code/` | `agents/<role>.md` with the profile model and effort baked into frontmatter, `_shared/control-plane.md` intent note, `CLAUDE.md` policy section, `skills/<name>/`, `manifest.json` |
-| `build/antigravity/` | Antigravity plugin bundle: `plugin.json`, `agents/<role>.md` (`subagent: true`, `mainAgent: false`, native tool list, `flash`/`inherit` model tier), `_shared/control-plane.md` intent note, `rules/AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
-| `build/pi/{hybrid,openai,deepseek,glm}/` | `agents/<role>.md`, `_shared/control-plane.json`, `pi-<profile>` launcher, `AGENTS.md` policy section, `skills/<name>/`, `manifest.json` |
-| `build/omp/{hybrid,openai,deepseek,glm}/` | `agents/<role>.md`, `config.yml` `modelRoles`, `AGENTS.md` policy section (not a manifest `files` claim), `skills/<name>/` (each file a manifest `files` claim), `manifest.json` |
-| `build/dsh/` | `patch/cordis.patch.yml` (one subagent lane per role carrying provider, model, and effort, with a tool filter for restricted roles), `_shared/control-plane.md`, `manifest.json` |
 
-The Pi launcher selects the profile's primary `--model` and `--thinking` and
-exports `AGENT_ORCHESTRATION_PROFILE` before starting Pi. Where a harness cannot
+Where a harness cannot
 install the primary model, small model, or built-in `build`/`plan` mappings, the
 bundle records those values as control-plane intent only.
 
@@ -96,8 +119,7 @@ uv run --locked ./scripts/check
 ```
 
 `./scripts/check` runs `harnesses/validate.py`, the `tests/` unittest suite, then
-generates each OpenCode, Codex, Claude Code, four Pi, four OMP, and DeepSeek
-Harness output twice into separate temporary roots and diffs the results. It never
+generates each OpenCode, Codex and Claude Code output twice into separate temporary roots and diffs the results. It never
 reads or updates a committed snapshot, so nondeterministic generation fails the
 check. Where `uv` is unavailable, the documented local fallback is:
 
@@ -197,7 +219,7 @@ the legacy instruction files an earlier version registered.
 Compare an effective configuration to the selected profile without changing it:
 
 ```bash
-uv run --locked ./scripts/check-runtime --profile openai --target ~/.config/opencode
+uv run --locked ./scripts/check-runtime --profile opencode-openai-deepseek --target ~/.config/opencode
 ```
 
 ### Claude Code
@@ -213,92 +235,21 @@ the policy section into `<target>/CLAUDE.md`. A
 managed section an earlier version of this installer wrote there is replaced in
 place, preserving operator-authored content outside the managed section.
 
-### Antigravity
-
-```bash
-./scripts/install-antigravity --dry-run
-./scripts/install-antigravity
-```
-
-Installs the generated Antigravity plugin (`plugin.json`, `agents/<role>.md`,
-every `skills/<name>/` file, and `_shared/control-plane.md`) into `<target>/`
-(default `~/.gemini/config/plugins/agent-orchestration`) and upserts the policy
-section into `<target>/rules/AGENTS.md`, preserving operator-authored content
-outside the managed section.
-
-### Pi
-
-```bash
-./scripts/install-pi --profile hybrid --dry-run
-./scripts/install-pi --profile hybrid
-```
-
-The four profiles are `hybrid` (default), `openai`, `deepseek`, and `glm`. The
-default target is `~/.pi/agent` for `hybrid` and `~/.pi/profiles/<profile>` for the
-others; `--target` selects an isolated fixture and `--bin-dir` overrides the
-launcher directory (default `~/.local/bin`). The bundle manifest records every
-managed file, and the installer deletes files a previous manifest claimed. Skills
-are installed below `skills/<name>/` in the target of each profile. The
-policy section is upserted into `AGENTS.md` in the target, the directory the
-launcher exports as `PI_CODING_AGENT_DIR`, and is not a manifest claim. The
-manifest's `format_version: 1` names the internal orchestration bundle schema, not a Pi host
-or runtime version. Install each profile, then exit the current Pi process and
-start the matching launcher, because profile roots are selected only at process
-startup:
-
-```bash
-pi-hybrid    # mixed OpenAI + DeepSeek routing at ~/.pi/agent
-pi-openai    # OpenAI routing at ~/.pi/profiles/openai
-pi-deepseek  # DeepSeek routing at ~/.pi/profiles/deepseek
-pi-glm       # Z.AI GLM routing at ~/.pi/profiles/glm
-```
-
-### OMP
-
-```bash
-./scripts/install-omp --profile hybrid --dry-run
-./scripts/install-omp --profile hybrid
-```
-
-Installs `config.yml`, `agents/<role>.md`, and every `skills/<name>/` file into
-`~/.omp/profiles/<profile>/agent` (override with `--target`) and upserts the policy
-section into `AGENTS.md` in the same directory. It has no adoption or
-overwrite mode: a collision at a managed name, including an existing skill file with
-the same name, is refused. An `APPEND_SYSTEM.md` at
-that retired managed name is removed on every install, including a first install
-where no prior manifest claims it, and OMP keeps no on-disk backups. Start OMP with
-the matching `omp --profile <profile>`.
-
-### DeepSeek Harness
-
-```bash
-./scripts/install-dsh --dry-run
-./scripts/install-dsh
-```
-
-Manages `cordis.patch.yml`, `.agent-orchestration/`, and the manifest under
-`$DSH_HOME` (default `~/.dsh`). Neither `AGENTS.md` nor any skill is generated or
-installed; as legacy
-cleanup, a managed section an earlier version wrote into `AGENTS.md` is stripped
-while operator-authored content outside the managed section is preserved.
-Generate a Windows bundle with `--shell pwsh`.
-
 ### Codex and T3 Code (manual installation)
 
-The generator defaults to `profiles/codex.toml`. Pass `--profile openai` to
-select the shared OpenAI profile used by other harnesses.
+The generator defaults to `profiles/codex.toml`.
 
 | Model | Reasoning effort | Assignments |
 | --- | --- | --- |
-| `gpt-6.3-astra` | `medium` | Primary session, build, `reviewer` |
-| `gpt-6.3-astra` | `high` | plan, `worker-complex`, `debugger`, `planner` |
+| `gpt-6.3-astra` | `medium` | `reviewer` |
+| `gpt-6.3-astra` | `high` | Primary session, build, plan, `worker-complex`, `debugger`, `planner` |
 | `gpt-6-luna` | `high` | `worker`, `design-partner`, `ux-critic` |
 | `gpt-6-luna` | `medium` | `explorer`, `validator` |
 
 The generated `control-plane.toml` records the intended defaults for reference.
 For the main session, set `model = "gpt-6.3-astra"` and
-`model_reasoning_effort = "medium"` at the top level of `~/.codex/config.toml`.
-In T3 Code, select Codex with Astra 6.3 and medium effort for the main thread.
+`model_reasoning_effort = "high"` at the top level of `~/.codex/config.toml`.
+In T3 Code, select Codex with Astra 6.3 and high effort for the main thread.
 Use Codex's native subagents to apply the per-role settings.
 
 The generator leaves `~/.codex` untouched. To install just the nine agent

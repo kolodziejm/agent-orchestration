@@ -5,14 +5,14 @@ addendum = "openai.md"
 
 [control_plane.primary]
 model = "openai/gpt-6.3-astra"
-effort = "medium"
+effort = "high"
 
 [control_plane]
 small_model = "openai/gpt-6-luna"
 
 [control_plane.builtins.build]
 model = "openai/gpt-6.3-astra"
-effort = "medium"
+effort = "high"
 
 [control_plane.builtins.plan]
 model = "openai/gpt-6.3-astra"

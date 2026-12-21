@@ -2,7 +2,7 @@
 name: save-subscription
 description: >-
   Spare the user's subscription in this thread: route its subagent work to
-  another provider's models through the host app, such as DeepSeek Flash through OpenCode in T3 Code, while the primary
+  another provider's models through the host app, such as DeepSeek Flash through OpenCode Go in T3 Code, while the primary
   agent keeps its model. Use it only when the user invokes it with a preset name
   or `off`; never start it on your own initiative.
 disable-model-invocation: true
@@ -17,7 +17,7 @@ Whether a preset is on lives in this conversation, not on disk. After compaction
 
 ## Presets
 
-Presets live in `presets.json` next to this file, generated from the repo profiles that have a `[route]` table. A preset is a profile name with its `providerInstanceId` and, per role, a `model`, `options`, and `readOnly`. It routes every role it lists to that model and options through `delegate_task` (`target` = `providerInstanceId` + `model` + `options`). A role the preset does not list, and your own work, keep their native model.
+Presets live in `presets.json` next to this file, generated from the repo profiles that have a `[route]` table. A preset uses route.preset or the profile name with its `providerInstanceId` and, per role, a `model`, `options`, and `readOnly`. It routes every role it lists to that model and options through `delegate_task` (`target` = `providerInstanceId` + `model` + `options`). A role the preset does not list, and your own work, keep their native model.
 
 ## Turning a preset on
 

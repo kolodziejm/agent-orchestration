@@ -53,7 +53,7 @@ class AntigravityGenerateTests(unittest.TestCase):
     def setUpClass(cls):
         cls.routing = load_toml(ROUTING)
         cls.roles = cls.routing["roles"]
-        cls.profile = load_toml(PROFILES / "antigravity.toml")
+        cls.profile = load_toml(PROFILES / "archive" / "antigravity.toml")
 
     def test_profile_declares_harness_and_native_vision(self):
         self.assertEqual(self.profile.get("harness"), "antigravity")

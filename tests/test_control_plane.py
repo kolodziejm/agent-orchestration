@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import sys
@@ -19,7 +20,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
                 profiles[path.stem] = tomllib.load(handle)
 
         self.assertNotIn("pi", profiles)
-        self.assertGreaterEqual(len(profiles), 3)
+        self.assertEqual(set(profiles), {"codex", "claude", "local", "opencode-openai-deepseek"})
 
         for name, profile in profiles.items():
             self.assertEqual(profile["version"], 1, name)
@@ -36,15 +37,17 @@ class ProfileControlPlaneTests(unittest.TestCase):
                 if name in {"deepseek", "pi-glm", "dsh"}
                 else {"low", "medium", "high", "max", "xhigh"}
             )
+            if name in {"local"}:
+                expected_supported = {"low"}
             self.assertEqual(set(supported), expected_supported, name)
 
-        openai = profiles["openai"]
+        openai = profiles["opencode-openai-deepseek"]
         expected = {
-            "primary": {"model": "openai/gpt-6.1-sol", "effort": "medium"},
+            "primary": {"model": "openai/gpt-6.3-astra", "effort": "high"},
             "small_model": "openai/gpt-6-luna",
             "builtins": {
-                "build": {"model": "openai/gpt-6.1-sol", "effort": "medium"},
-                "plan": {"model": "openai/gpt-6.1-sol", "effort": "high"},
+                "build": {"model": "openai/gpt-6.3-astra", "effort": "high"},
+                "plan": {"model": "openai/gpt-6.3-astra", "effort": "high"},
             },
         }
         self.assertEqual(openai["control_plane"], expected)
@@ -55,36 +58,17 @@ class ProfileControlPlaneTests(unittest.TestCase):
                 for role, config in openai["models"].items()
             },
             {
-                "worker": ("openai/gpt-6-luna", "high"),
-                "worker-complex": ("openai/gpt-6-luna", "max"),
-                "debugger": ("openai/gpt-6.1-sol", "high"),
-                "explorer": ("openai/gpt-6-luna", "medium"),
-                "validator": ("openai/gpt-6-luna", "medium"),
-                "planner": ("openai/gpt-6.1-sol", "high"),
-                "reviewer": ("openai/gpt-6.1-sol", "high"),
+                "worker": ("opencode-go/deepseek-v4.1-flash", "high"),
+                "worker-complex": ("openai/gpt-6.3-astra", "high"),
+                "debugger": ("openai/gpt-6.3-astra", "high"),
+                "explorer": ("opencode-go/deepseek-v4.1-flash", "high"),
+                "validator": ("opencode-go/deepseek-v4.1-flash", "high"),
+                "planner": ("openai/gpt-6.3-astra", "high"),
+                "reviewer": ("openai/gpt-6.3-astra", "medium"),
                 "design-partner": ("openai/gpt-6-luna", "high"),
                 "ux-critic": ("openai/gpt-6-luna", "high"),
             },
         )
-
-        glm = profiles["pi-glm"]
-        self.assertEqual(glm["control_plane"], {
-            "primary": {"model": "zai/glm-5.3", "effort": "high"},
-            "small_model": "zai/glm-5.3-flash",
-            "builtins": {
-                "build": {"model": "zai/glm-5.3", "effort": "high"},
-                "plan": {"model": "zai/glm-5.3", "effort": "high"},
-            },
-        })
-        sol_roles = {"debugger", "planner", "reviewer"}
-        for role, config in glm["models"].items():
-            expected_model = (
-                "zai/glm-5.3"
-                if role in sol_roles
-                else "zai/glm-5.3-flash"
-            )
-            expected_variant = "max" if role == "worker-complex" else "high"
-            self.assertEqual((config["model"], config["variant"]), (expected_model, expected_variant), role)
 
     def test_generators_reject_a_profile_with_missing_control_plane_effort(self):
         """This test will fail when a generator silently ignores incomplete control-plane intent."""
@@ -100,7 +84,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             repo = root / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            for profile_name in ("openai", "claude", "antigravity", "dsh"):
+            for profile_name in ("opencode-openai-deepseek", "codex", "claude", "archive/antigravity", "archive/dsh"):
                 profile = repo / "profiles" / f"{profile_name}.toml"
                 lines = profile.read_text().splitlines()
                 lines.remove(next(line for line in lines if line.startswith("effort =")))
@@ -110,7 +94,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
                 output = root / generator.parent.name
                 command = [sys.executable, str(repo / generator.relative_to(ROOT)), "--output", str(output)]
                 if generator.parent.name == "codex":
-                    command.extend(["--profile", "openai"])
+                    command.extend(["--profile", "codex"])
                 result = subprocess.run(command, cwd=repo, text=True, capture_output=True)
                 self.assertNotEqual(result.returncode, 0, generator)
                 self.assertIn("control", result.stderr.lower(), generator)
@@ -128,7 +112,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             repo = root / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            for profile_name in ("openai", "claude", "antigravity", "dsh"):
+            for profile_name in ("opencode-openai-deepseek", "codex", "claude", "archive/antigravity", "archive/dsh"):
                 profile = repo / "profiles" / f"{profile_name}.toml"
                 lines = profile.read_text().splitlines()
                 for index, line in enumerate(lines):
@@ -139,7 +123,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
 
             generators = (
                 ("opencode", ["harnesses/opencode/generate.py"]),
-                ("codex", ["harnesses/codex/generate.py", "--profile", "openai"]),
+                ("codex", ["harnesses/codex/generate.py", "--profile", "codex"]),
                 ("claude-code", ["harnesses/claude-code/generate.py"]),
                 ("antigravity", ["harnesses/antigravity/generate.py"]),
                 ("dsh", ["harnesses/dsh/generate.py", "--profile", "dsh"]),
@@ -163,7 +147,7 @@ class ProfileControlPlaneTests(unittest.TestCase):
             repo = root / "repo"
             for name in ("harnesses", "policy", "profiles"):
                 shutil.copytree(ROOT / name, repo / name)
-            profile = repo / "profiles" / "openai.toml"
+            profile = repo / "profiles" / "opencode-openai-deepseek.toml"
             lines = profile.read_text().replace(
                 'supported_variants = ["low", "medium", "high", "max", "xhigh"]',
                 'supported_variants = ["medium"]',
@@ -184,6 +168,57 @@ class ProfileControlPlaneTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("supported", result.stderr.lower())
             self.assertFalse(output.exists())
+
+
+
+class T3ConfigTests(unittest.TestCase):
+    def test_v2_models(self):
+        from harnesses.opencode.t3_config import render
+        for name in ("local", "opencode-openai-deepseek"):
+            profile = tomllib.loads((PROFILES / (name + ".toml")).read_text())
+            config = render({"model": profile["control_plane"]["primary"]["model"],
+                             "agent": profile["models"]})
+            self.assertEqual(len(config["agents"]), 9)
+            self.assertEqual(config["agents"]["worker"]["model"],
+                             "opencode-go/deepseek-v4.1-flash#high" if name != "local"
+                             else profile["control_plane"]["primary"]["model"] + "#low")
+
+    def test_t3_bundles_match_installed_config_renderer(self):
+        from harnesses.opencode.t3_config import render
+
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "opencode"
+            subprocess.run([sys.executable, str(ROOT / "harnesses/opencode/generate.py"),
+                            "--output", str(out)], check=True)
+            for name in ("local", "opencode-openai-deepseek"):
+                folder = out / "profiles" / name
+                config = json.loads((folder / "t3.json").read_text())
+                control = json.loads((folder / "control-plane.json").read_text())
+                roles = json.loads((folder / "agent-routing.json").read_text())["agent"]
+                self.assertEqual(config, render({**control["primary"],
+                                                 "agent": {**roles, **control["builtins"]}}))
+                self.assertEqual(len(config["agents"]), 11)
+                if name != "local":
+                    self.assertNotIn("providers", config)
+                    continue
+                provider = config["providers"]["omlx"]
+                self.assertEqual(provider["settings"], {
+                    "baseURL": "http://127.0.0.1:8000/v1",
+                    "apiKey": "{file:~/.local/state/agent-orchestration/omlx-key}",
+                })
+                model = config["model"].removeprefix("omlx/")
+                self.assertEqual(provider["models"][model]["variants"],
+                                 [{"id": "low", "body": {"reasoning_effort": "low"}}])
+
+    def test_multiple_variants_are_sorted_and_unique(self):
+        from harnesses.opencode.t3_config import render
+
+        config = render({"model": "omlx/example", "variant": "low", "agent": {
+            "worker": {"model": "omlx/example", "variant": "low"},
+            "planner": {"model": "omlx/example", "variant": "high"},
+        }})
+        variants = config["providers"]["omlx"]["models"]["example"]["variants"]
+        self.assertEqual([v["id"] for v in variants], ["high", "low"])
 
 
 if __name__ == "__main__":

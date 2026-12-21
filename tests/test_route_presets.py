@@ -48,7 +48,7 @@ class RoutePresetTests(unittest.TestCase):
         )
         self.assertEqual(
             sorted(json.loads(committed)),
-            sorted(profile["name"] for profile in self.profiles.values()),
+            sorted(profile["route"].get("preset", profile["name"]) for profile in self.profiles.values()),
         )
 
     def test_route_profiles_cover_every_role_or_list_it_as_native(self):
@@ -60,7 +60,7 @@ class RoutePresetTests(unittest.TestCase):
                 native = set(profile["route"].get("native", []))
                 self.assertLessEqual(native, self.roles, "route.native names a role missing from routing.toml")
                 self.assertGreaterEqual(set(profile["models"]), self.roles - native)
-                self.assertEqual(set(presets[profile["name"]]["roles"]), self.roles - native)
+                self.assertEqual(set(presets[profile["route"].get("preset", profile["name"])]["roles"]), self.roles - native)
 
     def test_read_only_follows_the_edit_permission_of_the_routing_policy(self):
         """This test will fail when a preset role's readOnly flag differs from edit = "deny" in routing.toml."""

@@ -47,7 +47,10 @@ def build_presets(root: Path = ROOT) -> dict:
             if option is not None:
                 entry["options"] = {"variant": option}
             preset_roles[role] = entry
-        presets[profile["name"]] = {
+        name = route.get("preset", profile["name"])
+        if name in presets:
+            raise SystemExit(f"Duplicate routing preset: {name}")
+        presets[name] = {
             "providerInstanceId": route["provider_instance"],
             "roles": preset_roles,
         }

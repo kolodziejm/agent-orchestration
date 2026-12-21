@@ -143,7 +143,8 @@ def repository_skill_files() -> dict[str, bytes]:
 
 
 def profile_models(profile_name: str) -> dict:
-    return load_toml(ROOT / "profiles" / f"{profile_name}.toml")["models"]
+    path = ROOT / "profiles" / f"{profile_name}.toml"
+    return load_toml(path if path.exists() else path.parent / "archive" / path.name)["models"]
 
 
 def parse_scalar(value: str):

@@ -89,7 +89,7 @@ def load_toml(path: Path) -> dict:
 
 
 def load_profile(name: str) -> dict:
-    path = ROOT / "profiles" / f"{name}.toml"
+    path = ROOT / "profiles" / "archive" / f"{name}.toml"
     if not path.is_file():
         raise SystemExit(f"Missing profile: {path}")
 
@@ -267,7 +267,7 @@ def validate_inputs(profile_name: str, shell: str) -> None:
     profile = load_profile(profile_name)
     validate_profile(
         profile,
-        ROOT / "profiles" / f"{profile_name}.toml",
+        ROOT / "profiles" / "archive" / f"{profile_name}.toml",
         set(roles),
         "dsh",
         require_role_variants=True,

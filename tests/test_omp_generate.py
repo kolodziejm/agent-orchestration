@@ -35,7 +35,7 @@ class OmpGenerateTests(unittest.TestCase):
             self.assertEqual(glm["ux-critic"], "zai/glm-5.3-flash:high")
             manifest = json.loads((root / "glm" / "manifest.json").read_text())
             self.assertFalse(manifest["control_plane"]["build"]["installed"])
-            source_models = omp.load(ROOT / "profiles" / omp.PROFILES["glm"][0])["models"]
+            source_models = omp.load(ROOT / "profiles" / "archive" / omp.PROFILES["glm"][0])["models"]
             self.assertEqual(set(manifest["agents"]), set(omp.load(ROOT / "policy/routing.toml")["roles"]))
             for role in manifest["agents"]:
                 content = (root / "glm" / "agents" / f"{role}.md").read_text()
@@ -73,12 +73,12 @@ class OmpGenerateTests(unittest.TestCase):
                 omp.model_selector(value, {"deepseek", "zai"})
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "profiles").mkdir()
+            (root / "profiles" / "archive").mkdir(parents=True)
             (root / "policy").mkdir()
             shutil.copy(ROOT / "policy/routing.toml", root / "policy/routing.toml")
-            shutil.copy(ROOT / "profiles/hybrid.toml", root / "profiles/hybrid.toml")
-            source = (root / "profiles/hybrid.toml").read_text().replace('name = "hybrid"', 'name = "openai"')
-            (root / "profiles/hybrid.toml").write_text(source)
+            shutil.copy(ROOT / "profiles/archive/hybrid.toml", root / "profiles/archive/hybrid.toml")
+            source = (root / "profiles/archive/hybrid.toml").read_text().replace('name = "hybrid"', 'name = "openai"')
+            (root / "profiles/archive/hybrid.toml").write_text(source)
             with patch.object(omp, "ROOT", root), self.assertRaises(SystemExit):
                 self.generate("hybrid", root / "output")
             self.assertFalse((root / "output").exists())

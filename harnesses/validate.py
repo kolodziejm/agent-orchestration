@@ -232,7 +232,6 @@ def validate_sources(evaluations_root: Path | None = None) -> int:
     roles = validate_routing(routing, source=routing_path, schema=policy_schema)
     profiles = []
     claude_profiles = []
-    antigravity_profiles = []
     for path in sorted((ROOT / "profiles").glob("*.toml")):
         profile = load_toml(path)
         validate_document(profile, profile_schema, source=path)
@@ -252,21 +251,14 @@ def validate_sources(evaluations_root: Path | None = None) -> int:
         profiles.append(profile["name"])
         if harness == "claude-code":
             claude_profiles.append(profile["name"])
-        if harness == "antigravity":
-            antigravity_profiles.append(profile["name"])
-
     if claude_profiles != ["claude"]:
         raise SystemExit(
             "Expected exactly one Claude Code profile named 'claude'; "
             f"found {claude_profiles!r}"
         )
-    if antigravity_profiles != ["antigravity"]:
-        raise SystemExit(
-            "Expected exactly one Antigravity profile named 'antigravity'; "
-            f"found {antigravity_profiles!r}"
-        )
+    archived = {p.stem for p in (ROOT / "profiles" / "archive").glob("*.toml")}
     evaluation_count = validate_evaluations(
-        evaluations_root or ROOT / "evaluations", set(profiles)
+        evaluations_root or ROOT / "evaluations", set(profiles) | archived
     )
     print(
         f"Validated routing, {len(profiles)} versioned profiles, and "

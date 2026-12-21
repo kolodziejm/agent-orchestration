@@ -23,6 +23,7 @@ if str(HARNESSES_DIR) not in sys.path:
 from common import assert_safe_output as shared_assert_safe_output
 from common import assert_safe_rename, managed_instruction_section
 from common import validate_capabilities, validate_profile, write_skills
+from opencode.t3_config import render as render_t3
 
 ROOT = Path(__file__).resolve().parents[2]
 # Unresolved on purpose: resolving here would make the argparse default
@@ -110,8 +111,11 @@ def generate_into(output: Path) -> None:
 
         destination = output / "profiles" / name
         destination.mkdir(parents=True)
+        control = control_plane_fragment(profile["control_plane"])
+        t3 = render_t3({**control["primary"], "agent": {**models, **control["builtins"]}})
+        (destination / "t3.json").write_text(json.dumps(t3, indent=2, sort_keys=True) + "\n")
         (destination / "control-plane.json").write_text(
-            json.dumps(control_plane_fragment(profile["control_plane"]), indent=2, sort_keys=True)
+            json.dumps(control, indent=2, sort_keys=True)
             + "\n"
         )
         (destination / "agent-routing.json").write_text(

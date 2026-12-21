@@ -439,8 +439,8 @@ def validate_profile(
 
     route = profile.get("route")
     if route is not None:
-        if not isinstance(route, dict) or not set(route) <= {"provider_instance", "native"}:
-            raise SystemExit(f"Invalid profile route in {path}: expected provider_instance and native")
+        if not isinstance(route, dict) or not set(route) <= {"provider_instance", "native", "preset"}:
+            raise SystemExit(f"Invalid profile route in {path}: expected provider_instance, optional native and preset")
         if not isinstance(route.get("provider_instance"), str) or not route["provider_instance"]:
             raise SystemExit(f"Invalid profile route provider_instance in {path}")
         native = route.get("native", [])

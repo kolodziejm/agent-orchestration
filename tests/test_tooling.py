@@ -14,14 +14,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ToolingContractTests(unittest.TestCase):
-    def test_generate_and_check_entrypoints_validate_pi_output_in_isolation(self):
-        """This test will fail when Pi entrypoints stop generating or checking the untracked output."""
+    def test_generate_and_check_entrypoints_validate_active_output_in_isolation(self):
+        """This test will fail when active entrypoints stop generating or checking the untracked output."""
         with tempfile.TemporaryDirectory() as directory:
             isolated = Path(directory) / "project"
             shutil.copytree(
                 ROOT,
                 isolated,
-                ignore=shutil.ignore_patterns(".git", ".venv", "__pycache__", "node_modules"),
+                ignore=shutil.ignore_patterns(".git", ".venv", "build", "__pycache__", "node_modules"),
             )
             python_stub = Path(directory) / "python-stub"
             python_stub.write_text(
@@ -53,24 +53,12 @@ class ToolingContractTests(unittest.TestCase):
                 capture_output=True,
             )
             self.assertEqual(generated.returncode, 0, generated.stderr)
-            for profile in ("openai", "deepseek"):
-                manifest = json.loads(
-                    (isolated / "build" / "pi" / profile / "manifest.json").read_text()
-                )
-                self.assertEqual(manifest["format_version"], 1)
-                self.assertNotIn("adapter", manifest)
-                self.assertNotIn("adapter_format", manifest)
-                self.assertEqual(manifest["profiles"], [profile])
-                self.assertTrue(manifest["roles"])
-                self.assertTrue(
-                    (isolated / "build" / "pi" / profile / "agents" / "worker.md").is_file()
-                )
-                self.assertEqual(manifest["shared"], ["control-plane.json"])
-                guidance = (
-                    isolated / "build" / "pi" / profile / "_shared" / "control-plane.json"
-                ).read_text()
-                self.assertNotIn("pi-subagents", guidance)
-                self.assertNotIn("0.67.0", guidance)
+            build = isolated / "build"
+            self.assertEqual({p.name for p in build.iterdir()}, {"claude-code", "codex", "opencode"})
+            manifest = json.loads((build / "opencode/manifest.json").read_text())
+            self.assertEqual(set(manifest["profiles"]), {"local", "opencode-openai-deepseek"})
+            for profile in manifest["profiles"]:
+                self.assertTrue((build / "opencode/profiles" / profile / "agent-routing.json").is_file())
 
             readme = (isolated / "README.md").read_text()
             for phrase in (

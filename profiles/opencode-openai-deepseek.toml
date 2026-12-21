@@ -1,0 +1,63 @@
+version = 1
+name = "opencode-openai-deepseek"
+harness = "opencode"
+addendum = "openai.md"
+
+[control_plane.primary]
+model = "openai/gpt-6.3-astra"
+effort = "high"
+
+[control_plane]
+small_model = "openai/gpt-6-luna"
+
+[control_plane.builtins.build]
+model = "openai/gpt-6.3-astra"
+effort = "high"
+
+[control_plane.builtins.plan]
+model = "openai/gpt-6.3-astra"
+effort = "high"
+
+[route]
+preset = "deepseek-go"
+provider_instance = "opencode"
+native = ["worker-complex", "debugger", "planner", "design-partner", "reviewer", "ux-critic"]
+
+[capabilities]
+supported_variants = ["low", "medium", "high", "max", "xhigh"]
+
+[models.worker]
+model = "opencode-go/deepseek-v4.1-flash"
+variant = "high"
+
+[models.worker-complex]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.validator]
+model = "opencode-go/deepseek-v4.1-flash"
+variant = "high"
+
+[models.debugger]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.explorer]
+model = "opencode-go/deepseek-v4.1-flash"
+variant = "high"
+
+[models.planner]
+model = "openai/gpt-6.3-astra"
+variant = "high"
+
+[models.design-partner]
+model = "openai/gpt-6-luna"
+variant = "high"
+
+[models.reviewer]
+model = "openai/gpt-6.3-astra"
+variant = "medium"
+
+[models.ux-critic]
+model = "openai/gpt-6-luna"
+variant = "high"

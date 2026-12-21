@@ -240,7 +240,7 @@ def generate_into(output: Path, profile_name: str = "hybrid") -> None:
         raise SystemExit(f"Unsupported Pi profile: {profile_name!r}")
     routing = load_toml(ROOT / "policy" / "routing.toml")
     roles = routing["roles"]
-    profile_path = ROOT / "profiles" / PROFILE_SOURCE_FILES[profile_name]
+    profile_path = ROOT / "profiles" / "archive" / PROFILE_SOURCE_FILES[profile_name]
     profile = load_toml(profile_path)
     expected_name = PROFILE_SOURCE_NAMES[profile_name]
     if profile.get("name") != expected_name:

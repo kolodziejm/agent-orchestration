@@ -19,7 +19,7 @@ from common import SKILLS_DIR, is_skill_claim, remove_empty_skill_directories, u
 
 ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "harnesses" / "omp" / "generate.py"
-PROFILES = ("hybrid", "openai", "deepseek", "glm")
+PROFILES = ("hybrid", "openai", "deepseek", "glm", "mistral-local")
 MANIFEST_NAME = ".agent-orchestration.omp-manifest.json"
 # User-owned and shared: only its managed section is ever written, so it is never
 # a manifest claim, a collision, or a removal.
