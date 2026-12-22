@@ -38,6 +38,17 @@ back it up and replace it with the generated file after changing profiles.
 To convert a merged profile, run
 `python3 harnesses/opencode/t3_config.py path/to/profile/opencode.json`.
 
+Only `opencode-openai-deepseek` uses the delegation policy in
+`profiles/opencode-openai-deepseek.md`. Install its generated `delegation.md`
+next to the profile's `opencode.json` in
+`~/.config/opencode/profiles/opencode-openai-deepseek/` before using the generated
+`t3.json`. The OpenCode installer registers the policy in an existing profile's
+`opencode.json`. For a custom target, convert that installed config as above.
+The orchestrator defaults to DeepSeek, with up to six independent workers and
+one complex worker per parent session. Escalate the same defect after two
+DeepSeek attempts for one Astra repair. These are instructions, not scheduler
+limits. The shared policy, permissions and model assignments stay unchanged.
+
 The local override targets oMLX at `http://127.0.0.1:8000/v1`. Store the key
 in `~/.local/state/agent-orchestration/omlx-key` with mode 0600. The generator
 emits only a file reference. OpenCode reads the key at runtime.
@@ -68,9 +79,8 @@ and validator. Use them only when the host reports cross-provider support.
   a `[control_plane]` intent for the primary model, the small model, and the
   built-in `build`/`plan` mappings.
 - `profiles/*.md` — profile addenda. The `addendum` key names the file and
-  `harnesses/validate.py` requires it to exist, but no generator copies it into
-  generated output. The addenda are inert, hand-copy sources for an operator's own
-  global instructions.
+  `harnesses/validate.py` requires it to exist. Only the OpenCode hybrid profile
+  includes its addendum in generated output. Other addenda remain manual.
 - `schema/*.json` — Draft 2020-12 schemas for routing documents, profiles, and
   evaluations, executed before the semantic checks.
 - `harnesses/validate.py` — validates routing, every versioned profile, the profile

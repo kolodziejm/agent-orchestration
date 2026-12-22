@@ -22,6 +22,7 @@ if str(HARNESSES_DIR) not in sys.path:
 from common import claimed_skill_files, read_bundle_skill_file, read_text_exact
 from common import remove_empty_skill_directories, skill_file_path, upsert_managed_section
 from common import validate_skill_files
+from opencode.t3_config import HYBRID_PROFILE, HYBRID_RULES
 
 ROOT = Path(__file__).resolve().parents[2]
 GENERATE = ROOT / "harnesses" / "opencode" / "generate.py"
@@ -63,8 +64,7 @@ def text_diff(current: Path, desired: str | bytes, label: str) -> str:
 def legacy_instruction_paths(target: Path, profiles: set[str]) -> set[str]:
     """Frozen cleanup set: instruction files an earlier installer registered.
 
-    The adapter no longer registers any file in an `instructions` array; the
-    policy now lives in the managed section of the target's `AGENTS.md`. The two
+    The shared policy lives in the managed section of `AGENTS.md`. The two
     legacy paths stay listed only so an existing installation is cleaned: they
     are filtered out of every surviving `instructions` array and unlinked when
     present on disk.
@@ -226,6 +226,8 @@ def load_and_preflight_manifests(
     for name in profiles:
         paths.add(target / "profiles" / name / "opencode.json")
         paths.add(target / "profiles" / name / "orchestration.md")
+        if name == HYBRID_PROFILE:
+            paths.add(target / "profiles" / name / "delegation.md")
     paths.add(target / "profiles" / "_shared" / "orchestration-core.md")
     for path in paths:
         assert_safe_destination(path, target)
@@ -318,6 +320,20 @@ def desired_state(
         unrelated_instructions = [
             value for value in existing_instructions if value not in legacy_instructions
         ]
+
+        if name == HYBRID_PROFILE:
+            policy_path = config_path.with_name("delegation.md")
+            managed = {str(policy_path), f"~/.config/opencode/{HYBRID_RULES}"}
+            registered = bool(managed.intersection(existing_instructions))
+            unrelated_instructions = [p for p in unrelated_instructions if p not in managed]
+            if name in current_profiles:
+                policy = (profile_dir / "delegation.md").read_text()
+                if _has_entry(policy_path) and not registered and not adopt and not _matches(policy_path, policy):
+                    raise SystemExit(f"Unmanaged profile instructions: {policy_path}. Review before --adopt.")
+                files[policy_path] = policy
+                unrelated_instructions.append(str(policy_path))
+            elif registered:
+                deletions.add(policy_path)
 
         if name in current_profiles:
             fragment = json.loads((profile_dir / "agent-routing.json").read_text())

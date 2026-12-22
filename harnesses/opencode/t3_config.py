@@ -5,8 +5,15 @@ from pathlib import Path
 import sys
 
 
+HYBRID_PROFILE = "opencode-openai-deepseek"
+HYBRID_RULES = f"profiles/{HYBRID_PROFILE}/delegation.md"
+
+
 def render(config):
     agents = {}
+    hybrid_rules = [
+        path for path in config.get("instructions", []) if path.endswith("/" + HYBRID_RULES)
+    ]
     local_models = {}
     for entry in [config, *config["agent"].values()]:
         provider, _, model_id = entry.get("model", "").partition("/")
@@ -22,8 +29,12 @@ def render(config):
         if entry.get("variant"):
             model += "#" + entry["variant"]
         agents[name] = {"model": model}
+        if hybrid_rules and name in {"worker", "worker-complex"} and "description" in entry:
+            agents[name]["description"] = entry["description"]
 
     result = {"model": config["model"], "agents": agents}
+    if hybrid_rules:
+        result["instructions"] = hybrid_rules
     if local_models:
         # OpenCode 2 requires an array. A map silently drops the entire provider.
         result["providers"] = {

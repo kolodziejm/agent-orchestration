@@ -291,8 +291,8 @@ class OpenCodeGenerateTests(unittest.TestCase):
 
 
 class OpenCodeInstallPlanTests(unittest.TestCase):
-    def test_install_registers_no_instruction_file_and_strips_legacy_ones(self):
-        """This test will fail when install keeps registering policy files or loses user config bytes."""
+    def test_install_registers_only_hybrid_policy_and_strips_legacy_ones(self):
+        """Keep user instructions ahead of the scoped policy."""
         install = load_install_module()
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -311,11 +311,40 @@ class OpenCodeInstallPlanTests(unittest.TestCase):
 
             files, _ = install.desired_state(generated, target, adopt=True)
             merged = json.loads(files[config_path])
-            self.assertEqual(merged["instructions"], ["/tmp/unrelated.md"])
+            rules = config_path.with_name("delegation.md")
+            self.assertEqual(merged["instructions"], ["/tmp/unrelated.md", str(rules)])
+            self.assertEqual(files[rules], (PROFILES / "opencode-openai-deepseek.md").read_text())
             self.assertNotIn("workflows", json.loads(files[target / install.MANIFEST_NAME]))
             deletions = install.desired_state(generated, target, adopt=True)[1]
             self.assertIn(target / "profiles" / "_shared" / "orchestration-core.md", deletions)
             self.assertNotIn(target / "workflows" / "feature-workflow-pilot.md", files)
+
+    def test_hybrid_policy_install_is_idempotent_and_protects_unowned_files(self):
+        install = load_install_module()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            profile = target / "profiles" / "opencode-openai-deepseek"
+            profile.mkdir(parents=True)
+            rules = profile / "delegation.md"
+            rules.write_text("custom")
+            config = profile / "opencode.json"
+            config.write_text('{"instructions":["~/other.md"]}')
+            local = target / "profiles" / "local" / "opencode.json"
+            local.parent.mkdir()
+            local.write_text('{"instructions":["~/local.md"]}')
+            with mock.patch.object(Path, "home", return_value=root), contextlib.redirect_stdout(io.StringIO()):
+                with self.assertRaisesRegex(SystemExit, "Unmanaged profile instructions"):
+                    install.install(target, dry_run=False, validate=False)
+                self.assertEqual(rules.read_text(), "custom")
+                rules.unlink()
+                install.install(target, dry_run=False, validate=False)
+                with contextlib.redirect_stdout(io.StringIO()) as second:
+                    install.install(target, dry_run=False, validate=False)
+                self.assertIn("already synchronized", second.getvalue())
+            self.assertEqual(json.loads(config.read_text())["instructions"], ["~/other.md", str(rules.resolve())])
+            self.assertEqual(json.loads(local.read_text())["instructions"], ["~/local.md"])
+            self.assertFalse(local.with_name("delegation.md").exists())
 
     def test_install_appends_the_policy_to_a_user_owned_agents_md(self):
         """This test will fail when installing the policy changes user bytes, needs adoption, or a repeat install writes again."""

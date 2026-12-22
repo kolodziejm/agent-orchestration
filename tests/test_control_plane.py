@@ -194,8 +194,9 @@ class T3ConfigTests(unittest.TestCase):
                 folder = out / "profiles" / name
                 config = json.loads((folder / "t3.json").read_text())
                 control = json.loads((folder / "control-plane.json").read_text())
-                roles = json.loads((folder / "agent-routing.json").read_text())["agent"]
-                self.assertEqual(config, render({**control["primary"],
+                fragment = json.loads((folder / "agent-routing.json").read_text())
+                roles = fragment["agent"]
+                self.assertEqual(config, render({**control["primary"], **fragment,
                                                  "agent": {**roles, **control["builtins"]}}))
                 self.assertEqual(len(config["agents"]), 11)
                 if name != "local":
@@ -209,6 +210,31 @@ class T3ConfigTests(unittest.TestCase):
                 model = config["model"].removeprefix("omlx/")
                 self.assertEqual(provider["models"][model]["variants"],
                                  [{"id": "low", "body": {"reasoning_effort": "low"}}])
+
+    def test_delegation_is_scoped_to_hybrid_and_preserves_provider_prompts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "opencode"
+            subprocess.run([sys.executable, str(ROOT / "harnesses/opencode/generate.py"),
+                            "--output", str(out)], check=True)
+            hybrid = out / "profiles" / "opencode-openai-deepseek"
+            local = out / "profiles" / "local"
+            config = json.loads((hybrid / "t3.json").read_text())
+            self.assertEqual(config["instructions"],
+                             ["~/.config/opencode/profiles/opencode-openai-deepseek/delegation.md"])
+            policy = (hybrid / "delegation.md").read_text()
+            self.assertEqual(policy, (PROFILES / "opencode-openai-deepseek.md").read_text())
+            for rule in ("at most 6", "at most 1", "both DeepSeek attempts", "one Astra repair",
+                         "current diff", "one sentence", "stop and ask the user"):
+                self.assertIn(rule, policy)
+            self.assertEqual({name for name, agent in config["agents"].items()
+                              if "description" in agent}, {"worker", "worker-complex"})
+            for agent in config["agents"].values():
+                self.assertNotIn("system", agent)
+            self.assertFalse((local / "delegation.md").exists())
+            local_config = json.loads((local / "t3.json").read_text())
+            self.assertNotIn("instructions", local_config)
+            self.assertTrue(all(set(a) == {"model"} for a in local_config["agents"].values()))
+            self.assertNotIn("DeepSeek attempts", (out / "AGENTS.md").read_text())
 
     def test_multiple_variants_are_sorted_and_unique(self):
         from harnesses.opencode.t3_config import render

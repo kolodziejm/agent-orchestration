@@ -23,7 +23,7 @@ if str(HARNESSES_DIR) not in sys.path:
 from common import assert_safe_output as shared_assert_safe_output
 from common import assert_safe_rename, managed_instruction_section
 from common import validate_capabilities, validate_profile, write_skills
-from opencode.t3_config import render as render_t3
+from opencode.t3_config import HYBRID_PROFILE, HYBRID_RULES, render as render_t3
 
 ROOT = Path(__file__).resolve().parents[2]
 # Unresolved on purpose: resolving here would make the argparse default
@@ -112,14 +112,34 @@ def generate_into(output: Path) -> None:
         destination = output / "profiles" / name
         destination.mkdir(parents=True)
         control = control_plane_fragment(profile["control_plane"])
-        t3 = render_t3({**control["primary"], "agent": {**models, **control["builtins"]}})
+        agents = {role: dict(value) for role, value in models.items()}
+        fragment = {"agent": agents}
+        if name == HYBRID_PROFILE:
+            # Never change the shared AGENTS.md or the provider's system prompt.
+            source = profile_path.with_suffix(".md")
+            if profile["addendum"] != source.name or source.is_symlink() or not source.is_file():
+                raise SystemExit(f"Expected profile-specific routing instructions: {source}")
+            policy = source.read_text()
+            if not policy.strip():
+                raise SystemExit(f"Empty routing instructions: {source}")
+            (destination / "delegation.md").write_text(policy)
+            fragment["instructions"] = [f"~/.config/opencode/{HYBRID_RULES}"]
+            agents["worker"]["description"] = (
+                "Default implementer for features, integrations, tests, refactors, migrations, "
+                "bug fixes and specified state machines. Up to six independent workers."
+            )
+            agents["worker-complex"]["description"] = (
+                "One at a time. Justify a critical security decision, hard concurrency, "
+                "a novel difficult algorithm or the same defect after two worker attempts."
+            )
+        t3 = render_t3({**control["primary"], **fragment, "agent": {**agents, **control["builtins"]}})
         (destination / "t3.json").write_text(json.dumps(t3, indent=2, sort_keys=True) + "\n")
         (destination / "control-plane.json").write_text(
             json.dumps(control, indent=2, sort_keys=True)
             + "\n"
         )
         (destination / "agent-routing.json").write_text(
-            json.dumps({"agent": {role: dict(value) for role, value in models.items()}}, indent=2, sort_keys=True)
+            json.dumps(fragment, indent=2, sort_keys=True)
             + "\n"
         )
 
