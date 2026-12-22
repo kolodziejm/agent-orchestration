@@ -110,7 +110,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
     return ['','## Review Map',progress(chunks)+' hunks reviewed',
       ...prs.map((p,i)=>`- ${prLabel(p)} · ${p.short} · ${ratings[rating(p)]} · ${progress(groups[i])}`),
       ...chunks.filter(read).map(c=>`- [x] ${c.file} · ${c.side} ${c.line}`),
-      '', '## Scenario',stories[story].title,examples()[variant]?.input||'Default',sample().before+' → '+sample().after,
+      '', '## Scenario',stories[story].title,examples()[variant]?.input||'Default','**Before** · '+sample().before,'','**After** · '+sample().after,
       ...checks.map(c=>`- ${statusOf(c)} · ${c.rule}`),
       '', '## Local release selection', [...deployed].map(prName).join(', ')||'Base only',
       ...(release?.flag?[release.flag+(enabled?' ON':' OFF')]:[]),
@@ -249,7 +249,10 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
     return heading('Trace the change','Select an input and follow the steps by layer. Each arrow opens the corresponding diff.')+
       `<div class="summary">${flags}</div><div class="balanced"><section class="panel"><div class="scenario">
         <div class="between"><h2>${e(s.title)}</h2>${inputControl()}</div><p>${rich(s.summary)}</p>
-        <div class="stats"><span>Before · ${rich(result.before)}</span><strong>After · ${rich(result.after)}</strong></div>
+        <dl class="scenario-comparison" aria-label="Behavior change">
+          <div><dt>Before</dt><dd>${rich(result.before)}</dd></div>
+          <div><dt>After</dt><dd>${rich(result.after)}</dd></div>
+        </dl>
         <div class="between">${link('story/'+story,'Detailed walkthrough')}<small class="muted">Illustrative path</small></div></div>
         ${swimlane(steps)}<div class="between foot">${button('prevstep','← Back','link')}<span>${stepIndex+1} / ${steps.length}</span>${button('nextstep','Next '+arrow,'link')}</div>
         </section>${detail(curr)}</div>`+rules()

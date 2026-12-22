@@ -253,7 +253,10 @@ stories, findings and verification as above. Existing inputs without v2 keep the
 previous viewer. Use graph keys even when display names or PR numbers collide.
 Glance uses the first story's first comparison. Write that row for the whole
 change and put the most useful story first. Keep both cells concise enough
-to read side by side. Use the same stock renderer for every report.
+to read side by side. Give each value a meaning and unit in both the default
+row and input variants. For example, “A ten-day reminder blocked the edit”
+and “The bill appears on January 9 and stays due January 15.” A bare date
+range can suggest the deadline moved. Use the same stock renderer for every report.
 
 One PR opens a switchable before/after flow, a comparison table and the top
 review item. Release is in the footer. Multiple PRs open a dependency board

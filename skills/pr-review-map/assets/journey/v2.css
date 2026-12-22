@@ -256,8 +256,18 @@
 #content.prototype.multi .scenario{padding:15px 17px 0}
 #content.prototype.multi .scenario .between{flex-wrap:wrap;gap:9px}
 #content.prototype.multi .scenario p{margin:6px 0;font-size:14px}
-#content.prototype.multi .stats{display:flex;gap:12px;flex-wrap:wrap;margin:13px 0;color:var(--muted);font-size:13px}
-#content.prototype.multi .stats strong{font-size:15px;color:var(--ink)}
+/* Size the comparison to its panel, including the narrow column beside the diff. */
+#content.prototype.multi .scenario-comparison{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));
+  gap:10px;margin:15px 0;
+}
+#content.prototype.multi .scenario-comparison>div{
+  min-width:0;padding:12px 14px;border:1px solid #e1e2ea;border-radius:10px;background:#f7f8fb;
+}
+#content.prototype.multi .scenario-comparison>div:last-child{border-color:#d9cdfc;background:#f6f3ff}
+#content.prototype.multi .scenario-comparison dt{color:#53566d;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+#content.prototype.multi .scenario-comparison>div:last-child dt{color:#5421d2}
+#content.prototype.multi .scenario-comparison dd{margin:5px 0 0;font-size:15px;line-height:1.45;font-weight:500;color:var(--ink);overflow-wrap:anywhere;white-space:pre-line}
 #content.prototype.multi .compact{display:inline-flex;align-items:center;flex-direction:row;gap:8px;font-size:13px}
 #content.prototype.multi .compact select{width:auto;padding:5px 8px;height:33px}
 #content.prototype.multi .seq{position:relative;padding:0 3px 8px;background:#fcfcfe;border-top:1px solid var(--line)}
@@ -433,7 +443,6 @@
 #content.prototype.multi .compare{column-gap:5px}
 #content.prototype.multi .intro{margin-bottom:10px}
 #content.prototype.multi .compact select{max-width:180px}
-#content.prototype.multi .stats{gap:9px}
 #content.prototype.multi .steptext{font-size:12px}
 #content.prototype.multi .nav a{font-weight:550}
 }
@@ -484,7 +493,6 @@
 #content.prototype.multi .steptext{max-width:65%;text-overflow:ellipsis;overflow:hidden}
 #content.prototype.multi .scenario>.between:last-child{padding-bottom:10px}
 #content.prototype.multi .bar .row{min-width:0;flex-wrap:wrap}
-#content.prototype.multi .stats{gap:7px}
 #content.prototype.multi .compare>:is(.before,.after){min-width:0;max-width:100%}
 #content.prototype.multi .deploy input{flex:none}
 #content.prototype.multi .issue{min-width:0}

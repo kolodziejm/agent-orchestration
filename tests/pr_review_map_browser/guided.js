@@ -129,6 +129,24 @@ module.exports = {
       t.check(page + ' shows the correct diagram', await ev(`!!$F.querySelector('${count === 1 ? '.flow .box' : '.seq .shaft'}')`));
       await ev(`(() => {const s=$F.querySelector('[data-v2-select="case"]');s.value='1';s.dispatchEvent(new $F.defaultView.Event('change',{bubbles:true}))})()`);
       t.check(page + ' replays retry steps', await ev(`$F.querySelectorAll('[data-v2^="step:"]').length===2`));
+      if (count > 1) {
+        const comparison = () => ev(`(() => {
+          const cards = [...$F.querySelectorAll('.scenario-comparison > div')];
+          const [before, after] = cards.map(c => c.getBoundingClientRect());
+          return {
+            values: cards.map(c => c.querySelector('dd').textContent),
+            stacked: after.top > before.bottom,
+            adjacent: after.left > before.right && after.top === before.top,
+            fits: cards.every(c => c.scrollWidth <= c.clientWidth)
+          };
+        })()`);
+        await B.viewport(390, 844);
+        const phone = await comparison();
+        t.check('stacks scenario outcomes on mobile', phone.stacked && phone.fits && phone.values.join('|') === 'Absent|Repeated', phone);
+        await B.viewport(1440, 900);
+        const desktop = await comparison();
+        t.check('compares outcomes side by side on desktop', desktop.adjacent && desktop.fits, desktop);
+      }
       await click('[data-v2^="mark:"]');
       await ev(`(() => {const n=$F.querySelector('[data-manual]');n.value='Check retry safety';n.dispatchEvent(new $F.defaultView.Event('input',{bubbles:true}))})()`);
       await click('[data-v2^="open:"]');
