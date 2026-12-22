@@ -160,7 +160,11 @@ Fix every "mapped to no node" file in the overlay rather than dropping `--strict
 Write `$SCRATCH/scenarios.json` following `references/scenarios.md`. Use the change
 maps to author `journey.prs` in review order, one entry per graph key. Give each a goal,
 source, role in the stack, review questions and a worked example with sample values.
-Start v2 with the main before/after change. Include failure or boundary cases,
+Use a short outcome as the report title. Keep the overview to two short sentences.
+Start v2 with the main before/after change. Each side of the first comparison
+should fit in a short phrase. Keep details in the steps. Use short PR names for
+the graph and action verbs for step labels. Rate concrete risks at their changed
+lines. Reading priority alone does not determine severity. Include failure or boundary cases,
 cross-PR invariants, recorded checks and evidence-backed deployment constraints.
 Label gaps unverified. Never run PR code just to populate the report.
 Show only meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague.

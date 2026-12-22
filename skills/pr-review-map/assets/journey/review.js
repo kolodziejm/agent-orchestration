@@ -209,6 +209,7 @@ function buildDraftMarkdown() {
       if (note) lines.push("Reviewer note: " + note);
     }
   }
+  if(data.v2 && !peer) lines.push(...v2View.exportLines());
   const manualNotes = Object.entries(state.manual || {}).filter(([, value]) => String(value || "").trim());
   if (manualNotes.length) {
     lines.push("", "## Line notes");

@@ -25,8 +25,8 @@ Object.assign(paths,{home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',r
 const $=s=>document.querySelector(s),data=JSON.parse($('#data').textContent),{prs=[],files=[],stories=[],findings=[]}=data
 const peer=data.mode==='review'?(data.peer||{}):(data.peer||null),singlePeer=Boolean(peer&&prs.length===1),fileMap=new Map(files.map(f=>[f.id,f])),e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),rich=v=>e(v).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')
 const key='review-map:journey:'+(data.mode||'self')+':'+(data.storageKey||prs.map(p=>p.sha||p.head||p.id).join('-'))
-const mapFields=['fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta']
-const state={fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),staleNotes:[]}
+const mapFields=['ratings','fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta']
+const state={ratings:Object.create(null),fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),staleNotes:[]}
 let stateChanged=false
 function storedRead(k){try{return window.localStorage.getItem(k)}catch{}try{return window.parent!==window?window.parent.localStorage.getItem(k):null}catch{return null}}
 function storedWrite(k,v){try{window.localStorage.setItem(k,v);return true}catch{}try{if(window.parent!==window){window.parent.localStorage.setItem(k,v);return true}}catch{}return false}
@@ -210,9 +210,17 @@ function render(keep=false){
  else html=journeyHome()
  document.title=name+' · '+(singlePeer?peer.repo:data.repository||data.title||'Pull request review')+' · Review map'
  document.documentElement.classList.toggle('dark',!!state.dark)
- journeySide(route,name)
- $('#content').innerHTML='<article>'+(data.v2?v2View.tabs(route):'')+html+'</article>'
- if(data.v2)v2View.mounted()
+ const prototype = !!data.v2 && v2View.routes.includes(route)
+ const content = $('#content')
+ content.className = prototype ? 'prototype' + (prs.length > 1 || route === 'release' ? ' multi' : '') : ''
+ $('#side').hidden = $('#top').hidden = prototype
+ if(prototype){
+   content.innerHTML = v2View.frame(route,html)
+   v2View.mounted()
+ }else{
+   journeySide(route,name)
+   content.innerHTML='<article>'+(data.v2?link('glance',icon('back')+'Back to Glance'):'')+html+'</article>'
+ }
  if(keep){
  document.querySelectorAll('main details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]})
  if($('#filter')&&query!==undefined){$('#filter').value=query;$('#status').value=status;$('#fileList').innerHTML=fileResults(prFiles(p?.id),query,status)}
@@ -223,7 +231,7 @@ function render(keep=false){
  $('#content').focus({preventScroll:true})
  if((r==='pr'&&b==='implementation')||(r==='overview'&&a==='implementation'))$('#implementation')?.scrollIntoView()
  const active=$('#side .active')
- if(active&&!$('#side').contains(document.activeElement))active.scrollIntoView({block:'nearest'})
+ if(!prototype&&active&&!$('#side').contains(document.activeElement))active.scrollIntoView({block:'nearest'})
  }
 }
 document.addEventListener('keydown',ev=>{

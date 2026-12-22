@@ -1520,7 +1520,15 @@ def guided(d: Path) -> dict:
         source_data["journey"]["v2"] = config
         model = d / (name + ".json")
         model.write_text(json.dumps(source_data), encoding="utf-8")
-        assemble(folder / "graphs.json", folder / "diffs.json", folder / "narrative.html",
+        graph_path = folder / "graphs.json"
+        if name == "stack-v2":
+            # Reading priority alone must not create or promote a risk.
+            graph_data = json.loads(graph_path.read_text())
+            for pr in graph_data["prs"]:
+                pr["nodes"][0]["attention"] = "risky"
+            graph_path = d / "stack-v2-graph.json"
+            graph_path.write_text(json.dumps(graph_data), encoding="utf-8")
+        assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
                  name, d / (name + ".html"), extra=("--mode", mode, "--scenarios", model))
 
 

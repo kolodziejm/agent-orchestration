@@ -252,7 +252,21 @@ Add the following object as `journey.v2`. Keep `journey.prs`, optional peer meta
 stories, findings and verification as above. Existing inputs without v2 keep the
 previous viewer. Use graph keys even when display names or PR numbers collide.
 Glance uses the first story's first comparison. Write that row for the whole
-change and put the most useful story first.
+change and put the most useful story first. Keep both cells concise enough
+to read side by side. Use the same stock renderer for every report.
+
+One PR opens a switchable before/after flow, a comparison table and the top
+review item. Release is in the footer. Multiple PRs open a dependency board
+with a fourth Release tab. Independent changes share a row. The sequence
+diagram follows the authored order of steps by file layer. Describe the path
+accurately and use separate cases for retries and alternate inputs.
+
+Only Risk findings set severity. High covers concrete serious impact such as
+lost data, broken rollback or an access violation. Medium covers a bounded
+failure with a workaround. Low covers minor defects. Link each finding to
+the hunk that causes it. The highest applicable finding wins for that hunk
+and PR. Unrated means no risk finding was attached. Decisions and files
+flagged for attention never raise severity on their own.
 
 ```json
 {

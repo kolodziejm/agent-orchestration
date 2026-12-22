@@ -105,11 +105,20 @@ module.exports = {
       await openPage(t.url(t.fixtures, 'guided', page + '.html'));
       const click = async sel => ev(`$F.querySelector(${JSON.stringify(sel)}).click()`);
       const navigate = async route => {
-        await click(`.v2-tabs a[href="#${route}"]`);
+        await click(`.prototype a[href="#${route}"]`);
         t.check(page + ' opens ' + route, await hashIs('#' + route));
       };
       t.check(page + ' starts on Glance', await hashIs('#glance'));
       t.check(page + ' adapts its dependency graph', await ev(`$F.querySelectorAll('.v2-node').length`) === (count === 1 ? 0 : count));
+      t.check(page + ' has one primary navigation', await ev(`$F.querySelector('#side').hidden &&
+        $F.querySelector('#top').hidden && $F.querySelectorAll('.v2-tabs a').length === ${count === 1 ? 3 : 4}`));
+      if (count === 1) {
+        await click('[data-v2="version:0"]');
+        t.check(page + ' switches the flow to before', await ev(`$F.querySelector('[data-v2="version:0"]').getAttribute('aria-pressed')==='true' && !!$F.querySelector('.cols .table')`));
+        await click('[data-v2="version:1"]');
+      } else {
+        t.check('risk comes from findings, including unassessed PRs', await ev(`Array.from($F.querySelectorAll('.v2-node'), n => n.dataset.risk).join(',')`) === 'Unrated,Unrated,Medium');
+      }
       if (count > 1) {
         await click('[data-v2="node:2"]');
         t.check('stack selects last PR', await ev(`!!$F.querySelector('[data-v2="review-pr:2"]')`));
@@ -117,6 +126,7 @@ module.exports = {
       await navigate('review');
       t.check(page + ' starts on the first risk-ranked hunk', await ev(`$F.querySelector('.v2-queue button').getAttribute('aria-pressed')==='true'`));
       await navigate('understand');
+      t.check(page + ' shows the correct diagram', await ev(`!!$F.querySelector('${count === 1 ? '.flow .box' : '.seq .shaft'}')`));
       await ev(`(() => {const s=$F.querySelector('[data-v2-select="case"]');s.value='1';s.dispatchEvent(new $F.defaultView.Event('change',{bubbles:true}))})()`);
       t.check(page + ' replays retry steps', await ev(`$F.querySelectorAll('[data-v2^="step:"]').length===2`));
       await click('[data-v2^="mark:"]');
@@ -128,6 +138,7 @@ module.exports = {
       await click('[data-v2="mode:1"]');
       t.check(page + ' shares progress with risk queue', await ev(`!!$F.querySelector('[data-v2^="mark:"][aria-pressed=true]')`));
       await navigate('release');
+      t.check(page + ' shows rollout controls', await ev(`$F.querySelectorAll('.deploy input').length`) === count);
       await click('[data-v2="none"]');
       await click('[data-v2="flag"]');
       t.check(page + ' detects incompatible rollout', await ev(`$F.querySelector('.v2-detail').textContent.includes('Required API is missing')`));
