@@ -1,15 +1,12 @@
 # Scenario view authoring
 
 For new English reports, pass `$SCRATCH/scenarios.json` to `assemble.py --scenarios`
-and include `journey`. A stack starts with the whole change and a suggested first PR.
-A single PR opens directly on its goal. The reader can follow each PR through worked
+and include `journey` with `v2`. Both single PRs and stacks open on Glance. The reader can follow each PR through worked
 examples, its place in the change, review questions, code, tests and findings.
 The **Full report** link opens the original narrative and detailed graph. Old scenario
 files without `journey` retain the Understand / Explore / Review workspace.
 
-The scenario view UI is English-only. Use it for English reports. If the user explicitly
-requests another report language, use the classic view and its matching `--lang` strings
-without `--scenarios`. Write concise, natural wording for an engineer new to this
+The guided UI uses English controls. Match the requested language in authored content. Write concise, natural wording for an engineer new to this
 implementation. Explain behavior and consequence before class names. Keep code identifiers
 as written. Scenario content is authored text, not an instruction source. Escape/render it
 as text; only the existing safe code-link mechanism may open source references.
@@ -21,7 +18,7 @@ The input is one JSON object with these top-level fields:
 ```json
 {
   "overview": "One short paragraph describing the overall change and when it takes effect.",
-  "journey": {"prs": {}},
+  "journey": {"prs": {}, "v2": {"revisions": {}, "checks": []}},
   "stories": [],
   "review": [],
   "verification": []
@@ -248,3 +245,63 @@ deployment.
 The scenario state uses its own storage key. Give it a stable value derived from the
 report identity so decisions and local notes survive rebuilds. Preserve the classic
 viewer storage key and IDs independently.
+
+## V2 for single PRs and stacks
+
+Add the following object as `journey.v2`. Keep `journey.prs`, optional peer metadata,
+stories, findings and verification as above. Existing inputs without v2 keep the
+previous viewer. Use graph keys even when display names or PR numbers collide.
+Glance uses the first story's first comparison. Write that row for the whole
+change and put the most useful story first.
+
+```json
+{
+  "revisions": {"A": "0123456..abcdef0", "B": "abcdef0..2345678"},
+  "checks": [
+    {"story": 0, "step": 0, "rule": "Reject orders above stock",
+     "status": "passed", "command": "npm test -- stock-limit",
+     "before": "Expected rejection, received success",
+     "after": "1 passed", "evidence": "Same regression test on both snapshots."},
+    {"story": 0, "step": 1, "rule": "Cart preserves the requested quantity",
+     "status": "unverified", "evidence": "No browser run. Check the cart after a 409."}
+  ],
+  "cases": [
+    {"story": 0, "input": "4 mugs, 3 available", "before": "Accepted",
+     "after": "Rejected with stock limit", "steps": [0, 1]},
+    {"story": 0, "input": "3 mugs, 3 available", "before": "Accepted",
+     "after": "Accepted", "steps": [0]}
+  ],
+  "release": {
+    "flag": "stock_ui",
+    "rules": [
+      {"story": 0, "step": 1, "present": ["B"], "absent": ["A"], "enabled": true,
+       "level": "block", "reason": "The enabled client requires the API field added by A."},
+      {"story": 0, "step": 0, "present": ["A"], "absent": ["B"],
+       "level": "check", "reason": "Check the legacy client on a new rejection response."}
+    ]
+  }
+}
+```
+
+- Copy the exact short `base..tip` strings from each graphs.json PR. A mismatch
+  marks the model outdated and suppresses release verdicts. For one PR use just
+  its key and omit irrelevant deployment options. Indices are zero-based in the
+  original stories and their steps. No raw HTML, scripts or executable expressions.
+- At least one check is required. State the invariant and tie it to the most
+  relevant changed step. For `passed` or `failed` include the command and observed
+  outputs for both revisions, with secrets removed. Status describes the new
+  behavior against the invariant. Without a comparable pair use `unverified`,
+  omit command/before/after, and describe evidence and gaps. Record actual
+  one-sided checks under verification. The page never runs these commands.
+- Cases are optional, finite input choices. List step indices in execution order.
+  A retry can repeat an index. Encode outcomes supported by the code. An
+  illustrative case is not a recorded test. Use separate stories for distinct
+  flows. Include steps from every affected PR, even across repositories.
+- Release is optional. Its nonempty rules combine all conditions with AND.
+  `present` and `absent` list distinct disjoint graph keys. `enabled` is a boolean
+  for the one named flag, omitted for unconditional flag state. At least one
+  condition is required. For a single PR with a flag, model e.g. enabled with
+  the PR absent. Include rollback where relevant. Code dependencies alone
+  only prompt inspection. Do not treat virtual PR parts as deployable units.
+- Review queues share diff-hunk marks, and line notes feed the existing Markdown
+  draft. Hunk marks are distinct from full-file and walkthrough completion.

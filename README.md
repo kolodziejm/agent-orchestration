@@ -318,9 +318,12 @@ from this repository. Preserve your custom agents, skills and instructions.
   pull request through `develop` and `master` to a Railway deployment and runs only
   when the user asks for it. `pr-review-map` builds an interactive HTML review map
   for a change of any size, one pull request, a branch, or a stack of dependent ones,
-  and starts with each PR's intent and how the changes fit together. New English
-  reports with changed lines use `journey.prs` in `scenarios.json`. Concrete examples
-  lead into scenarios, highlighted diffs, tests, and recommendations. Owners can
+  starting with the overall behavior change. New reports with changed lines use
+  `journey.prs` and `journey.v2` in `scenarios.json`. Glance maps dependencies,
+  Understand connects examples and recorded checks to changed lines, Review
+  shares hunk progress across behavior, risk and PR queues, and Release explores
+  deployment combinations using explicit rules. See the [scenario format](skills/pr-review-map/references/scenarios.md).
+  Existing manifests retain their original view. Owners can
   export decisions and selected tasks. Reviewers can edit a local Markdown draft
   with selected comments and their verdict. **Full report** opens the detailed
   brief (what changes for users,

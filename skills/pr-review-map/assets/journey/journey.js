@@ -30,7 +30,7 @@ function journeySide(route,name){
    const expanded=active||(prev.get(t.name)??(t.ids.includes(remaining()[0]?.id)))
  return `<details data-name="${e(t.name)}" ${expanded?'open':''}><summary>${icon('right')}${e(t.name)}<span class="count">${t.ids.filter(id=>state.walked[id]).length}/${t.ids.length}</span></summary>${t.ids.map(id=>link('pr/'+id,mark(id)+'<span class="navpr">'+e(prLabel(byPR.get(id)||{id}))+'</span><span>'+e(prTitle(byPR.get(id)))+'</span>','navlink j-nav'+(route==='pr/'+id?' active':'')+(state.walked[id]?' is-done':''),byPR.get(id)?.title)).join('')}</details>`
  }).join('')
- $('#side').innerHTML=link('overview',icon('logo')+'Review map','brand')+'<nav>'+
+ $('#side').innerHTML=link(data.v2?'glance':'overview',icon('logo')+'Review map','brand')+'<nav>'+
  nav('overview','home',singlePeer?'PR overview':'Overview')+entries+
  caption('Explore')+(singlePeer?nav('discussion','chat','PR discussion',peer.discussion?.length||0):nav('architecture','layers','Architecture'))+nav('files','file','Changed files')+nav('checks','check','Verification')+
  caption('Review')+nav('findings','flag',peer?'Suggested comments':'Findings',findings.length)+

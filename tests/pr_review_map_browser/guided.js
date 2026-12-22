@@ -101,6 +101,43 @@ module.exports = {
     const mobile = await ev(`({doc:$F.documentElement.scrollWidth,win:$F.defaultView.innerWidth,body:$F.body.scrollWidth})`);
     t.check('peer overview has no mobile horizontal overflow', mobile.doc <= mobile.win && mobile.body <= mobile.win, mobile);
     await t.shot('guided-peer-mobile', '#journey-frame');
+    for (const [page, count] of [['single-v2', 1], ['peer-v2', 1], ['stack-v2', 3]]) {
+      await openPage(t.url(t.fixtures, 'guided', page + '.html'));
+      const click = async sel => ev(`$F.querySelector(${JSON.stringify(sel)}).click()`);
+      const navigate = async route => {
+        await click(`.v2-tabs a[href="#${route}"]`);
+        t.check(page + ' opens ' + route, await hashIs('#' + route));
+      };
+      t.check(page + ' starts on Glance', await hashIs('#glance'));
+      t.check(page + ' adapts its dependency graph', await ev(`$F.querySelectorAll('.v2-node').length`) === (count === 1 ? 0 : count));
+      if (count > 1) {
+        await click('[data-v2="node:2"]');
+        t.check('stack selects last PR', await ev(`!!$F.querySelector('[data-v2="review-pr:2"]')`));
+      }
+      await navigate('review');
+      t.check(page + ' starts on the first risk-ranked hunk', await ev(`$F.querySelector('.v2-queue button').getAttribute('aria-pressed')==='true'`));
+      await navigate('understand');
+      await ev(`(() => {const s=$F.querySelector('[data-v2-select="case"]');s.value='1';s.dispatchEvent(new $F.defaultView.Event('change',{bubbles:true}))})()`);
+      t.check(page + ' replays retry steps', await ev(`$F.querySelectorAll('[data-v2^="step:"]').length===2`));
+      await click('[data-v2^="mark:"]');
+      await ev(`(() => {const n=$F.querySelector('[data-manual]');n.value='Check retry safety';n.dispatchEvent(new $F.defaultView.Event('input',{bubbles:true}))})()`);
+      await click('[data-v2^="open:"]');
+      t.check(page + ' opens shared hunk', await hashIs('#review') && await ev(`!!$F.querySelector('[data-v2^="mark:"][aria-pressed=true]')`));
+      await click('[data-v2="mode:0"]');
+      t.check(page + ' deduplicates retry, retains notes', await ev(`$F.querySelectorAll('[data-v2^="pick:"]').length===1 && $F.querySelector('[data-manual]').value==='Check retry safety'`));
+      await click('[data-v2="mode:1"]');
+      t.check(page + ' shares progress with risk queue', await ev(`!!$F.querySelector('[data-v2^="mark:"][aria-pressed=true]')`));
+      await navigate('release');
+      await click('[data-v2="none"]');
+      await click('[data-v2="flag"]');
+      t.check(page + ' detects incompatible rollout', await ev(`$F.querySelector('.v2-detail').textContent.includes('Required API is missing')`));
+      await click('[data-v2="all"]');
+      t.check(page + ' recomputes after deployment', await ev(`!$F.querySelector('.v2-detail').textContent.includes('Required API is missing')`));
+      await B.viewport(390, 844);
+      await navigate('glance');
+      t.check(page + ' fits mobile', await ev(`$F.documentElement.scrollWidth <= $F.defaultView.innerWidth`));
+    }
+
     t.noErrors('guided and peer review have no uncaught browser errors');
   },
 };

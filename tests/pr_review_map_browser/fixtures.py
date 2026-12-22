@@ -1500,6 +1500,30 @@ def guided(d: Path) -> dict:
              extra=("--spot-check", "0", "--scenarios", self_source))
     # Place the peer page beside the stack fixture for the suite's stable URL layout.
     shutil.copy2(peer_page, d / "peer.html")
+
+    # Exercise v2 alongside legacy pages using the same real Git ranges.
+    for folder, source_data, name, mode in [
+            (d, stack_data, "stack-v2", "self"), (pd, peer_data, "peer-v2", "review"),
+            (pd, self_data, "single-v2", "self")]:
+        graph_prs = json.loads((folder / "graphs.json").read_text())["prs"]
+        last = len(source_data["stories"][0]["steps"]) - 1
+        config = {
+            "revisions": {p["key"]: p["base"] + ".." + p["tip"] for p in graph_prs},
+            "checks": [{"story": 0, "step": last, "status": "unverified",
+                        "rule": "Boundary remains visible", "evidence": "No browser run recorded."}],
+            "cases": [{"story": 0, "input": "Retry </script>", "before": "Absent",
+                       "after": "Repeated", "steps": [last, last]}],
+            "release": {"flag": "feature", "rules": [
+                {"story": 0, "step": last, "enabled": True, "absent": [graph_prs[0]["key"]],
+                 "level": "block", "reason": "Required API is missing."}]},
+        }
+        source_data["journey"]["v2"] = config
+        model = d / (name + ".json")
+        model.write_text(json.dumps(source_data), encoding="utf-8")
+        assemble(folder / "graphs.json", folder / "diffs.json", folder / "narrative.html",
+                 name, d / (name + ".html"), extra=("--mode", mode, "--scenarios", model))
+
+
     return {"page": str(guided_page), "peer": str(d / "peer.html"), "singleSelf": str(self_page)}
 
 

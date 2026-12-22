@@ -13,11 +13,15 @@ def render(payload):
     """Keep the original graph and diffs in one place. Mount from inert data at runtime."""
     if not payload.get("journey"):
         raise ValueError("Missing journey data")
+    v2 = "v2" in payload["journey"]
     styles = "\n".join(map(_asset, ("style.css", "journey.css", "examples.css")))
+    if v2:
+        styles += "\n" + _asset("v2.css")
     licence = _asset("vendor/LICENSE.highlight.js")
     scripts = "\n;\n".join(map(_asset, (
         "app.js", "vendor/highlight.min.js", "syntax.js", "diff.js", "examples.js",
         "review.js", "implementation.js", "journey.js",
+        *(("v2.js",) if v2 else ()),
     )))
     # Highlight.js has a literal HTML comment opener in its XML grammar.
     scripts = scripts.replace("<!--", r"\x3c!--")

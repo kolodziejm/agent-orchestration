@@ -150,6 +150,87 @@ def _examples(value, where, fields):
     return result
 
 
+
+def _v2(raw, graph, stories):
+    """Finite examples and release predicates only. No authored code runs in the viewer."""
+    def shape(obj, where, allowed):
+        if not isinstance(obj, dict) or set(obj) - set(allowed.split()):
+            raise ValueError(f"{where} must be an object with only these fields: {allowed}")
+
+    def index(n, size, where):
+        if type(n) is not int or not 0 <= n < size:
+            raise ValueError(f"{where} must be an in-range zero-based index")
+        return n
+
+    def anchor(row, where):
+        story = index(row.get("story"), len(stories), where + ".story")
+        step = index(row.get("step"), len(stories[story]["steps"]), where + ".step")
+        return {"story": story, "step": step}
+
+    shape(raw, "journey.v2", "revisions checks cases release")
+    keys = {pr["key"] for pr in graph["prs"]}
+    revisions = raw.get("revisions")
+    if not isinstance(revisions, dict) or set(revisions) != keys:
+        raise ValueError("journey.v2.revisions needs every graph PR key exactly once")
+    for key, rev in revisions.items():
+        if not isinstance(rev, str) or not re.fullmatch(r"[a-f0-9]{4,64}\.\.[a-f0-9]{4,64}", rev):
+            raise ValueError(f"journey.v2.revisions.{key} needs base..tip commit IDs from graphs.json")
+
+    checks = []
+    for i, row in enumerate(_array(raw.get("checks"), "journey.v2.checks", required=True)):
+        where = f"journey.v2.checks[{i}]"
+        shape(row, where, "story step rule status evidence command before after")
+        item = _fields(row, where, "rule evidence")
+        item.update(anchor(row, where))
+        status = _choice(row, where, "status", ("passed", "failed", "unverified"))
+        if status != "unverified":
+            item.update(_fields(row, where, "command before after"))
+        elif any(k in row for k in ("command", "before", "after")):
+            raise ValueError(f"{where}: put hypothetical results in cases, not unverified checks")
+        checks.append(dict(item, status=status))
+
+    cases = []
+    for i, row in enumerate(_array(raw.get("cases", []), "journey.v2.cases")):
+        where = f"journey.v2.cases[{i}]"
+        shape(row, where, "story input before after steps")
+        item = _fields(row, where, "input before after")
+        story = index(row.get("story"), len(stories), where + ".story")
+        steps = [index(n, len(stories[story]["steps"]), where + ".steps")
+                 for n in _array(row.get("steps"), where + ".steps", required=True)]
+        cases.append(dict(item, story=story, steps=steps))
+
+    result = dict(revisions=revisions, checks=checks, cases=cases)
+    if "release" in raw:
+        release = raw["release"]
+        shape(release, "journey.v2.release", "flag rules")
+        rules = []
+        if "flag" in release:
+            _text(release["flag"], "journey.v2.release.flag")
+        for i, row in enumerate(_array(release.get("rules"), "journey.v2.release.rules", required=True)):
+            where = f"journey.v2.release.rules[{i}]"
+            shape(row, where, "story step present absent enabled level reason")
+            item = _fields(row, where, "reason")
+            item.update(anchor(row, where))
+            item["level"] = _choice(row, where, "level", ("block", "check"))
+            for k in ("present", "absent"):
+                ids = _array(row.get(k, []), where + "." + k)
+                if any(not isinstance(x, str) or x not in keys for x in ids) or len(set(ids)) != len(ids):
+                    raise ValueError(f"{where}.{k} needs distinct PR keys from this graph")
+                item[k] = ids
+            if set(item["present"]) & set(item["absent"]):
+                raise ValueError(f"{where}: the same PR cannot be both present and absent")
+            if "enabled" in row:
+                if type(row["enabled"]) is not bool or "flag" not in release:
+                    raise ValueError(f"{where}.enabled requires a boolean and a named release.flag")
+                item["enabled"] = row["enabled"]
+            if not (item["present"] or item["absent"] or "enabled" in item):
+                raise ValueError(f"{where}: specify a deployment condition")
+            rules.append(item)
+        result["release"] = dict(release, rules=rules)
+    return result
+
+
+
 def _journey(data, graph, refs, stories, review, title, storage_key, mode):
     """Normalize opt-in journey content for the isolated review workspace."""
     source = data.get("journey")
@@ -317,7 +398,17 @@ def _journey(data, graph, refs, stories, review, title, storage_key, mode):
             raise ValueError("journey.peer.url must use https")
         peer_data = dict(fields, claims=claims, discussion=discussion)
 
+    extras = {}
+    if "v2" in source:
+        v2 = _v2(source["v2"], graph, stories)
+        extras["v2"] = v2
+        extras["parts"] = [p["parts"] for p in graph.get("parents", []) if p.get("parts")]
+        extras["outdated"] = [
+            pr["key"] for pr in graph_prs
+            if v2["revisions"][pr["key"]] != f"{pr.get('base', '')}..{pr.get('tip', '')}"
+        ]
     return {
+        **extras,
         "mode": mode, "peer": peer_data, "storageKey": storage_key, "title": title,
         "overview": data.get("overview", ""), "prs": prs, "files": list(file_records.values()),
         "stories": view_stories, "findings": findings,
@@ -355,6 +446,8 @@ def validate_embedded(data, graph, diffs, mode=None):
     if "journey" in source:
         view = data["journey"]
         source["journey"] = {"prs": {item["id"]: item["intent"] for item in view["prs"]}}
+        if "v2" in view:
+            source["journey"]["v2"] = view["v2"]
         if view.get("peer") is not None:
             source["journey"]["peer"] = view["peer"]
     source["stories"] = []

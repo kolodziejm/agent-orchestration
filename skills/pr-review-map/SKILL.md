@@ -3,8 +3,8 @@ name: pr-review-map
 description: >-
   Build an interactive HTML review map for a change of any size: one pull request, a
   branch, or a stack of dependent pull requests, possibly across repositories. Start with
-  each PR’s intent and how it fits the whole change. Follow concrete examples and
-  scenarios into syntax-highlighted diffs. Review recommendations
+  the behavior change. Explore scenarios, invariants, before/after evidence and partial
+  rollouts. Review real diff hunks by behavior, risk or PR. Review recommendations
   with alternative actions and Markdown exports. Keep the detailed brief, dependency
   graph, reading budget, and merge checks in the same page. Use it when the
   user wants to review, visualize, or understand a PR or a PR stack ("review map", "review report",
@@ -16,19 +16,14 @@ metadata:
 
 # PR review map
 
-Explain **each PR's intent and how it fits**. A single PR opens on its goal. For a stack,
-give the combined outcome and a starting PR. Trace concrete inputs through behavior,
-code and tests. Distinguish inferred intent, code evidence, sample cases and actual checks.
-
-Use English by default. Include **`journey.prs`** in every new English `scenarios.json`
-with changed lines (see `references/scenarios.md`). In `self`, export decisions and selected
-tasks. In `review`, check the author's claims and draft selected comments and a verdict
-locally. **Full report** keeps its own graph, verdicts and notes. Inputs without `journey`
-retain Understand / Explore / Review. Omit `--scenarios`
-for binary-only, mode-only or rename-only changes without changed lines, or when
-another language is requested. In those cases use the full report directly and set
-`--lang` to match the narrative (built-in `en` and `pl`, overrides via `--strings`).
-Existing manifests without scenario data still work.
+Lead with the user-visible outcome and trace it through each PR's code and tests.
+For **every new single PR or stack with changed lines**, include `journey.prs` and
+`journey.v2` as specified in `references/scenarios.md`. Preserve old manifests on refresh.
+In `self`, export decisions and selected tasks. In `review`, check claims and draft
+selected comments and a verdict locally. Full report keeps its own graph, verdicts and notes.
+Default to English. Translate authored content and set `--lang` when requested.
+Use classic alone without `--scenarios` for changes without textual anchors or
+when all controls must be localized (guided controls stay English).
 
 ## Full report
 
@@ -165,6 +160,9 @@ Fix every "mapped to no node" file in the overlay rather than dropping `--strict
 Write `$SCRATCH/scenarios.json` following `references/scenarios.md`. Use the change
 maps to author `journey.prs` in review order, one entry per graph key. Give each a goal,
 source, role in the stack, review questions and a worked example with sample values.
+Start v2 with the main before/after change. Include failure or boundary cases,
+cross-PR invariants, recorded checks and evidence-backed deployment constraints.
+Label gaps unverified. Never run PR code just to populate the report.
 Show only meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague.
 Group stories by behavior across PRs. Link steps to exact changed lines and tests to subjects.
 Give each finding a concrete example, consequence, recommendation where supported, alternatives
@@ -223,7 +221,9 @@ kept by id, survive); the budget, merge order, and spot-check come from the new 
 and it warns where the narrative still shows an old tip. Tour steps follow their code (moved, or stale: whole file); `focus`
 ranges do not, so a changed file that has them is warned about. Parts survive: new
 commits become a new part, a rebase is remapped by patch-id or subject, and it stops
-when that fails. Update the narrative lines and claims the new commits change, run
+when that fails. Before updating v2 `revisions`, recheck cases and rules against the new base
+and tip, replacing old results with new evidence or marking them unverified.
+Update the narrative lines and claims the new commits change, run
 `refresh.py $SCRATCH --assemble-only`, and republish. Run it only on a manifest your own runs
 wrote: it refuses keys, repositories, and ranges git could read as options and writes only inside `$SCRATCH`.
 

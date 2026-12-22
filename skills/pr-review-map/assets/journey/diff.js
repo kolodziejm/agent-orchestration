@@ -8,10 +8,10 @@ function parseInlineDiff(diff) {
       return { raw, kind: 'hunk', oldNo: null, newNo: null };
     }
     if (oldNo === null || newNo === null) return { raw, kind: 'hunk', oldNo: null, newNo: null };
-    if (raw.startsWith('+') && !raw.startsWith('+++')) {
+    if (raw.startsWith('+')) {
       return { raw, kind: 'add', oldNo: null, newNo: newNo++ };
     }
-    if (raw.startsWith('-') && !raw.startsWith('---')) {
+    if (raw.startsWith('-')) {
       return { raw, kind: 'del', oldNo: oldNo++, newNo: null };
     }
     if (raw.startsWith(' ')) return { raw, kind: 'context', oldNo: oldNo++, newNo: newNo++ };
@@ -155,6 +155,7 @@ function bindDiffControls() {
       const line = $('.dialogBody .diff [data-focus-line="true"]')?.dataset.line || '';
       const selectedSide = $('.dialogBody .diff [data-focus-line="true"]')?.dataset.side || 'new';
       state.read[id] = !state.read[id];
+      if (data.v2) v2View.markFile(id);
       save();
       render(true);
       openFile(id, line, selectedSide);

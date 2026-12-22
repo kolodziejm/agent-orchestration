@@ -108,5 +108,80 @@ class JourneyDataTests(unittest.TestCase):
             self.prepare("review")
 
 
+    def add_v2(self):
+        for pr in self.graph["prs"]:
+            pr["base"] = "0123456"
+        model = {
+            "revisions": {"A": "0123456..aaaaaaa", "B": "0123456..bbbbbbb"},
+            "checks": [{"story": 0, "step": 0, "rule": "Deny access", "status": "passed",
+                        "command": "test denial", "before": "Allowed", "after": "Denied",
+                        "evidence": "Regression test"}],
+            "cases": [{"story": 0, "input": "Denied", "before": "Visible", "after": "Hidden",
+                       "steps": [0, 0, 1]}],
+            "release": {"flag": "guard", "rules": [
+                {"story": 0, "step": 1, "present": ["B"], "absent": ["A"], "enabled": True,
+                 "level": "block", "reason": "Missing service"}]},
+        }
+        self.data["journey"]["v2"] = model
+        return model
+
+    def test_v2_stale_base_or_tip_invalidates_evidence(self):
+        self.add_v2()
+        view = self.prepare("review")
+        self.assertEqual(view["journey"]["outdated"], [])
+        scenarios.validate_embedded(view, self.graph, self.diffs, "review")
+        self.graph["prs"][1]["base"] = "deadbee"
+        self.graph["prs"][0]["tip"] = "badcafe"
+        with self.assertRaises(ValueError):
+            scenarios.validate_embedded(view, self.graph, self.diffs, "review")
+        fresh = self.prepare()
+        self.assertEqual(fresh["journey"]["outdated"], ["A", "B"])
+        scenarios.validate_embedded(fresh, self.graph, self.diffs)
+
+    def test_v2_rejects_bad_conditions_and_unsubstantiated_results(self):
+        for change in (
+            lambda m: m["checks"][0].pop("command"),
+            lambda m: m["checks"][0].update(status="unverified"),
+            lambda m: m["cases"][0].update(steps=[False]),
+            lambda m: m["cases"][0].update(story=-1),
+            lambda m: m["cases"][0].update(steps=[2]),
+            lambda m: m["revisions"].pop("B"),
+            lambda m: m["release"]["rules"][0].update(present=["missing"]),
+            lambda m: m["release"]["rules"][0].update(absent=["B"]),
+            lambda m: m["release"]["rules"][0].update(enabled="false"),
+            lambda m: m["release"]["rules"][0].update(script="alert(1)"),
+            lambda m: m["release"].pop("flag"),
+        ):
+            change(self.add_v2())
+            with self.assertRaisesRegex(ValueError, "journey.v2"):
+                self.prepare()
+
+    def test_v2_eight_pr_stack_preserves_cross_repo_edges_and_retries(self):
+        from copy import deepcopy
+        model = self.add_v2()
+        for key in "CDEFGH":
+            pr = deepcopy(self.graph["prs"][1])
+            pr.update(key=key, name=key, repo="frontend")
+            pr["nodes"][0]["id"] = key + "1"
+            self.graph["prs"].append(pr)
+            self.diffs[key + "1"] = self.diffs["B1"]
+            intent = deepcopy(self.data["journey"]["prs"]["B"])
+            intent["layers"][0]["file"] = key + ":view.ts"
+            self.data["journey"]["prs"][key] = intent
+            self.data["stories"][0]["steps"].append(
+                dict(self.data["stories"][0]["steps"][1], ref=key + ":view.ts"))
+            model["revisions"][key] = "0123456..bbbbbbb"
+        for key, dep in ["CB", "DB", "EC", "ED", "FD", "GE", "HG", "HF"]:
+            self.graph["crossEdges"].append({"from": key + "1", "to": dep + "1"})
+        payload = self.prepare()
+        scenarios.validate_embedded(payload, self.graph, self.diffs)
+        view = payload["journey"]
+        self.assertEqual(len(view["prs"]), 8)
+        self.assertEqual(sum(len(p["depends"]) for p in view["prs"]), 9)
+        self.assertEqual(view["stories"][0]["steps"][-1]["file"], "H:view.ts")
+        self.assertEqual(view["v2"]["cases"][0]["steps"], [0, 0, 1])
+
+
+
 if __name__ == "__main__":
     unittest.main()
