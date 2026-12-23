@@ -248,7 +248,7 @@ viewer storage key and IDs independently.
 
 ## V2 for single PRs and stacks
 
-Add the following object as `journey.v2`. Keep `journey.prs`, optional peer metadata,
+For new reports add the assessment from `references/assessment.md` to this `journey.v2` example. Keep `journey.prs`, optional peer metadata,
 stories, findings and verification as above. Existing inputs without v2 keep the
 previous viewer. Use graph keys even when display names or PR numbers collide.
 Glance uses the first story's first comparison. Write that row for the whole
@@ -309,7 +309,9 @@ flagged for attention never raise severity on their own.
   outputs for both revisions, with secrets removed. Status describes the new
   behavior against the invariant. Without a comparable pair use `unverified`,
   omit command/before/after, and describe evidence and gaps. Record actual
-  one-sided checks under verification. The page never runs these commands.
+  one-sided checks under verification. A capture can explicitly measure that
+  a baseline feature is absent. Show that limit alongside the new assertion.
+  The page never runs these commands.
 - Cases are optional, finite input choices. List step indices in execution order.
   A retry can repeat an index. Encode outcomes supported by the code. An
   illustrative case is not a recorded test. Use separate stories for distinct

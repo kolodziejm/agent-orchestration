@@ -40,6 +40,8 @@ function issue(f) {
           '<span class="pill ' + (severity.includes("high") || severity.includes("blocking") ? "red" : severity.includes("medium") || severity.includes("moderate") ? "amber" : "purple") + '">' + e(f.kind || "Finding") + '</span>',
           '<span class="dim">' + e(f.level || f.when || "") + '</span>',
           prId ? tag(prId) : "",
+          data.v2?.assessment?.independent.findingIds.includes(f.id)
+            ? '<span class="pill purple">Independent review' + (data.outdated.length ? ' · outdated' : '') + '</span>' : "",
           decision ? '<span class="pill green">' + e(decision.replace("-", " ")) + '</span>' : "",
         '</div>',
         file ? ref(f) : "",

@@ -109,6 +109,11 @@ module.exports = {
         t.check(page + ' opens ' + route, await hashIs('#' + route));
       };
       t.check(page + ' starts on Glance', await hashIs('#glance'));
+      await click('.audit > details > summary');
+      t.check(page + ' shows scoped decisions and honest coverage', await ev(`
+        $F.querySelectorAll('.audit > details').length === 3 &&
+        $F.querySelector('.audit details[open]').textContent.includes('Boundary </script>') &&
+        $F.querySelector('.audit details:last-child summary').textContent.includes('unavailable')`));
       t.check(page + ' adapts its dependency graph', await ev(`$F.querySelectorAll('.v2-node').length`) === (count === 1 ? 0 : count));
       t.check(page + ' has one primary navigation', await ev(`$F.querySelector('#side').hidden &&
         $F.querySelector('#top').hidden && $F.querySelectorAll('.v2-tabs a').length === ${count === 1 ? 3 : 4}`));

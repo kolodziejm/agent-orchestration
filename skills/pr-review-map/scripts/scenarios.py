@@ -1,5 +1,6 @@
 """Resolve authored scenario references against the current, embedded PR diffs."""
 
+import base64
 import re
 
 
@@ -151,7 +152,20 @@ def _examples(value, where, fields):
 
 
 
-def _v2(raw, graph, stories):
+def validate_image(image, where):
+    if not isinstance(image, str) or len(image) > 2_800_000:
+        raise ValueError(f"{where}: expected a base64 PNG up to 2 MB")
+    try:
+        binary = base64.b64decode(image, validate=True)
+    except ValueError as exc:
+        raise ValueError(f"{where}: invalid base64") from exc
+    if (len(binary) > 2_000_000 or not binary.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR")
+            or not binary.endswith(b"IEND\xaeB`\x82") or not all(
+                0 < int.from_bytes(binary[i:i+4], "big") <= 8192 for i in (16, 20))):
+        raise ValueError(f"{where}: invalid or oversized PNG")
+
+
+def _v2(raw, graph, stories, refs, review):
     """Finite examples and release predicates only. No authored code runs in the viewer."""
     def shape(obj, where, allowed):
         if not isinstance(obj, dict) or set(obj) - set(allowed.split()):
@@ -167,7 +181,7 @@ def _v2(raw, graph, stories):
         step = index(row.get("step"), len(stories[story]["steps"]), where + ".step")
         return {"story": story, "step": step}
 
-    shape(raw, "journey.v2", "revisions checks cases release")
+    shape(raw, "journey.v2", "revisions checks cases release assessment")
     keys = {pr["key"] for pr in graph["prs"]}
     revisions = raw.get("revisions")
     if not isinstance(revisions, dict) or set(revisions) != keys:
@@ -179,7 +193,7 @@ def _v2(raw, graph, stories):
     checks = []
     for i, row in enumerate(_array(raw.get("checks"), "journey.v2.checks", required=True)):
         where = f"journey.v2.checks[{i}]"
-        shape(row, where, "story step rule status evidence command before after")
+        shape(row, where, "story step rule status evidence command before after capture")
         item = _fields(row, where, "rule evidence")
         item.update(anchor(row, where))
         status = _choice(row, where, "status", ("passed", "failed", "unverified"))
@@ -187,6 +201,29 @@ def _v2(raw, graph, stories):
             item.update(_fields(row, where, "command before after"))
         elif any(k in row for k in ("command", "before", "after")):
             raise ValueError(f"{where}: put hypothetical results in cases, not unverified checks")
+        if "capture" in row:
+            capture = row["capture"]
+            shape(capture, where + ".capture", "pr base tip kind prior current images")
+            record = _fields(capture, where + ".capture", "pr base tip kind prior current")
+            key = record["pr"]
+            if key not in keys or not stories[item["story"]]["steps"][item["step"]]["ref"].startswith(key + ":"):
+                raise ValueError(f"{where}.capture must match the anchored PR")
+            for name, short in zip(("base", "tip"), revisions[key].split("..")):
+                sha = record[name]
+                if not re.fullmatch(r"(?:[a-f0-9]{40}|[a-f0-9]{64})", sha) or not sha.startswith(short):
+                    raise ValueError(f"{where}.capture does not match the pinned {name}")
+            _choice(record, where, "kind", ("test", "api", "database", "browser", "reproduction"))
+            _choice(record, where, "prior", ("passed", "failed", "absent"))
+            if record["current"] != status or status == "unverified":
+                raise ValueError(f"{where}.capture requires two observations and an explicit outcome")
+            if "images" in capture:
+                images = _array(capture["images"], where + ".images")
+                if len(images) != 2:
+                    raise ValueError(f"{where}.capture needs a pair of PNGs")
+                for image in images:
+                    validate_image(image, where)
+                record["images"] = images
+            item["capture"] = record
         checks.append(dict(item, status=status))
 
     cases = []
@@ -200,6 +237,34 @@ def _v2(raw, graph, stories):
         cases.append(dict(item, story=story, steps=steps))
 
     result = dict(revisions=revisions, checks=checks, cases=cases)
+    if "assessment" in raw:
+        audit = raw["assessment"]
+        where = "journey.v2.assessment"
+        shape(audit, where, "revisions scope complexity independent")
+        if audit.get("revisions") != revisions:
+            raise ValueError(f"{where}: re-review the new revisions before updating the assessment")
+        decisions = []
+        for i, decision in enumerate(_array(audit.get("complexity"), where + ".complexity")):
+            loc = f"{where}.complexity[{i}]"
+            shape(decision, loc, "ref side line action title requirement cost alternative tradeoff")
+            item = _fields(decision, loc, "title requirement cost alternative tradeoff")
+            item["action"] = _choice(decision, loc, "action", ("keep", "simplify", "remove"))
+            anchor_ref = refs.resolve(decision.get("ref"), loc, decision)
+            decisions.append(dict(item, **{k: anchor_ref[k] for k in ("ref", "side", "line")}))
+        independent = audit.get("independent")
+        shape(independent, where, "status reviewer coverage findingIds")
+        status = _choice(independent, where, "status", ("complete", "partial", "unavailable"))
+        summary = _fields(independent, where, "coverage")
+        ids = _array(independent.get("findingIds"), where + ".findingIds")
+        known = {f["id"] for f in review}
+        if any(not isinstance(i, str) or i not in known for i in ids) or len(set(ids)) != len(ids):
+            raise ValueError(f"{where}: independent findings need unique existing review IDs")
+        if status != "unavailable":
+            summary["reviewer"] = _text(independent.get("reviewer"), where + ".reviewer")
+        elif ids or "reviewer" in independent:
+            raise ValueError(f"{where}: unavailable review cannot claim findings or a reviewer")
+        result["assessment"] = dict(revisions=revisions, scope=_text(audit.get("scope"), where + ".scope"),
+                                    complexity=decisions, independent=dict(summary, status=status, findingIds=ids))
     if "release" in raw:
         release = raw["release"]
         shape(release, "journey.v2.release", "flag rules")
@@ -400,7 +465,7 @@ def _journey(data, graph, refs, stories, review, title, storage_key, mode):
 
     extras = {}
     if "v2" in source:
-        v2 = _v2(source["v2"], graph, stories)
+        v2 = _v2(source["v2"], graph, stories, refs, review)
         extras["v2"] = v2
         extras["parts"] = [p["parts"] for p in graph.get("parents", []) if p.get("parts")]
         extras["outdated"] = [

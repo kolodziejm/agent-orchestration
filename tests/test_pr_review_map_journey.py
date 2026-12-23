@@ -125,6 +125,35 @@ class JourneyDataTests(unittest.TestCase):
         self.data["journey"]["v2"] = model
         return model
 
+    def test_assessment_checks_provenance_and_anchors(self):
+        model = self.add_v2()
+        decision = dict(ref="A:policy.py", line=1, title="Policy", action="keep",
+                        requirement="Deny", cost="Extra call", alternative="Inline", tradeoff="Duplication")
+        review = dict(status="partial", reviewer="Separate agent", coverage="Service only", findingIds=["risk-1"])
+        model["assessment"] = dict(revisions=model["revisions"].copy(), scope="Deny", complexity=[decision],
+                                   independent=review)
+        record = dict(pr="A", base="0123456" + "0"*33, tip="a"*40, kind="api", prior="failed", current="passed")
+        model["checks"][0]["capture"] = record
+        for mode in ("self", "review"):
+            view = self.prepare(mode)
+            scenarios.validate_embedded(view, self.graph, self.diffs, mode)
+            self.assertEqual(view["journey"]["v2"]["assessment"]["complexity"][0]["side"], "new")
+        for obj, change in (
+            (review, dict(status="unavailable")), (review, dict(findingIds=["unknown"])),
+            (review, dict(findingIds=["risk-1", "risk-1"])), (decision, dict(line=2)),
+            (decision, dict(action="maybe")), (model["assessment"], dict(revisions={})),
+            (record, dict(pr="B")), (record, dict(tip="c"*40)), (record, dict(current="failed")),
+            (record, dict(images=["not a PNG", "abc"])), (record, dict(images=[])),
+        ):
+            original = obj.copy()
+            obj.update(change)
+            with self.assertRaises(ValueError):
+                self.prepare()
+            obj.clear()
+            obj.update(original)
+        model["assessment"]["independent"] = dict(status="unavailable", coverage="No reviewer", findingIds=[])
+        self.assertEqual(self.prepare()["journey"]["v2"]["assessment"]["independent"]["status"], "unavailable")
+
     def test_v2_stale_base_or_tip_invalidates_evidence(self):
         self.add_v2()
         view = self.prepare("review")

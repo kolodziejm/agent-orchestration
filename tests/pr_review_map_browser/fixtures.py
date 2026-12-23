@@ -1517,6 +1517,14 @@ def guided(d: Path) -> dict:
                 {"story": 0, "step": last, "enabled": True, "absent": [graph_prs[0]["key"]],
                  "level": "block", "reason": "Required API is missing."}]},
         }
+        anchor = source_data["stories"][0]["steps"][last]
+        config["assessment"] = {
+            "revisions": config["revisions"], "scope": "Boundary </script>",
+            "complexity": [{"ref": anchor["ref"], "line": anchor["line"], "side": anchor.get("side", "new"),
+                            "action": "keep", "title": "Shared rule", "requirement": "Check access",
+                            "cost": "One call", "alternative": "Inline", "tradeoff": "Duplicate checks"}],
+            "independent": {"status": "unavailable", "coverage": "Fixture only", "findingIds": []},
+        }
         source_data["journey"]["v2"] = config
         model = d / (name + ".json")
         model.write_text(json.dumps(source_data), encoding="utf-8")

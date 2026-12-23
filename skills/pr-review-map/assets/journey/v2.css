@@ -523,3 +523,24 @@
 #content.prototype.multi .compare b{white-space:nowrap;flex:none}
 #content.prototype.multi .compare>svg{padding:0;border:0;background:transparent;color:var(--p)}
 #content.prototype.multi .compare>button{flex:none}
+
+/* Share the observation layout between Glance and Understand. */
+#content.prototype .audit {margin-top:20px;padding:0 20px}
+#content.prototype .audit h2 {padding:18px 0}
+#content.prototype .audit>details {border-top:1px solid var(--line);padding:14px 0}
+#content.prototype .audit>details>summary {font-weight:650;cursor:pointer}
+#content.prototype .audit summary .muted {margin-left:10px;font-size:14px;font-weight:450}
+#content.prototype .audit article {margin-top:12px;padding:16px;background:#f8f8fc;border-radius:10px;overflow-wrap:anywhere}
+#content.prototype .audit article .between {flex-wrap:wrap;gap:8px}
+#content.prototype .audit p {margin:8px 0;font-size:14px;max-width:90ch}
+#content.prototype .audit a {color:var(--p);font-weight:600}
+#content.prototype .observations summary {color:var(--p);cursor:pointer;margin:8px 0}
+#content.prototype .observed {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;margin:12px 0}
+#content.prototype .observed>div {padding:12px;border:1px solid var(--line);background:white;border-radius:10px;min-width:0}
+#content.prototype .observed dt {font-size:14px;font-weight:650}
+#content.prototype .observed dd {margin:0}
+#content.prototype .observations pre {white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 var(--mono);margin:8px 0}
+#content.prototype .observed img {display:block;width:100%;height:auto}
+@media(max-width:600px){
+  #content.prototype .audit summary .muted {display:block;margin:4px 0 0 16px}
+}

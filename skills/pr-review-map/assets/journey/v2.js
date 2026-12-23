@@ -112,6 +112,10 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
       ...chunks.filter(read).map(c=>`- [x] ${c.file} · ${c.side} ${c.line}`),
       '', '## Scenario',stories[story].title,examples()[variant]?.input||'Default','**Before** · '+sample().before,'','**After** · '+sample().after,
       ...checks.map(c=>`- ${statusOf(c)} · ${c.rule}`),
+      ...(audit&&!peer&&!stale?['','## Engineering review',audit.scope,
+        ...audit.complexity.map(x=>`- ${x.action} · ${x.title} · ${x.ref}:${x.line} · ${x.alternative} (${x.tradeoff})`),
+        'Independent review · '+audit.independent.status+' · '+audit.independent.coverage,
+        ...findings.filter(independent).map(f=>'- '+f.title)]:[]),
       '', '## Local release selection', [...deployed].map(prName).join(', ')||'Base only',
       ...(release?.flag?[release.flag+(enabled?' ON':' OFF')]:[]),
       ...(stale?['Outdated model']:(release?.rules||[]).filter(applies).map(r=>r.level+' · '+r.reason))]
@@ -213,12 +217,47 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
       <div class="between foot"><span class="row">${ic('info')}Illustrative path · ${num(steps.length,'step')} in the change</span>
       ${expanded?go('story/'+story,'Detailed walkthrough '+arrow):go('understand','Change scenario '+arrow)}</div></section>`
   }
+  const audit = data.v2.assessment
+  const independent = f => !stale && audit?.independent.findingIds.includes(f.id)
+  function observations(c){
+    if(!c.command)return ''
+    const record = c.capture
+    const pair = ['Before','After'].map((label,i)=>{
+      const sha = record && (i?record.tip:record.base)
+      const status = record && (i?record.current:record.prior)
+      const image = record?.images?.[i]
+      return `<div><dt>${label}${sha?' · '+e(sha.slice(0,8))+' · '+e(status):''}</dt>
+        <dd><pre>${e(i?c.after:c.before)}</pre>${image?`<img loading="lazy" alt="${label} screenshot" src="data:image/png;base64,${e(image)}">`:''}</dd></div>`
+    }).join('')
+    return `<details class="observations"><summary>${stale?'Historical results':record?e(record.kind)+' · Before and after':'Before and after'}</summary>
+      <pre>${e(c.command)}</pre><dl class="observed">${pair}</dl></details>`
+  }
+  function assessmentPanel(){
+    if(!audit)return ''
+    const {scope, complexity, independent:review} = audit
+    if(stale)return `<section class="section panel pad"><h2>Outdated assessment</h2><p>Repeat the audit, captures and independent review for the current revisions.</p></section>`
+    const count = status => checks.filter(c=>c.status===status).length
+    const summary = (label,value)=>`<summary>${label} <span class="muted">${e(value)}</span></summary>`
+    const decisions = complexity.map(x=>`<article><h3><span class="purple">${e(x.action)}</span> · ${e(x.title)}</h3>
+      <p><b>Requirement</b> ${e(x.requirement)}</p><p><b>Cost</b> ${e(x.cost)}</p>
+      <p><b>Simpler option</b> ${e(x.alternative)}</p><p><b>Trade-off</b> ${e(x.tradeoff)}</p>
+      ${fileButton(x.ref,idLabel(x.ref.split(':')[0])+' · View code '+arrow,x.line,x.side)}</article>`).join('')
+    const issues = findings.filter(independent).map(f=>`<article>${link('findings/'+findings.indexOf(f),idLabel(prOf(f))+' · '+e(f.title))}<p>${e(f.body)}</p></article>`).join('')
+    const results = [...checks].sort((a,b)=>Number(b.status==='failed')-Number(a.status==='failed')).map(c=>
+      `<article><div class="between"><h3>${e(c.rule)}</h3>${badgeFor(c.status)}</div><p>${e(c.evidence)}</p>${observations(c)}
+        ${button('trace:'+c.story+':'+c.step,'Trace evidence '+arrow,'link')}</article>`).join('')
+    return `<section class="section panel audit"><h2>Engineering review</h2>
+      <details>${summary('Complexity audit',num(complexity.length,'decision'))}<p>${e(scope)}</p>${decisions}</details>
+      <details>${summary('Evidence',`${count('failed')} failed · ${count('passed')} passed · ${count('unverified')} unverified`)}${results}</details>
+      <details>${summary('Independent review',review.status+(review.status==='unavailable'?'':' · '+num(review.findingIds.length,'finding')))}
+        <p>${review.reviewer?`<b>${e(review.reviewer)}</b> · `:''}${e(review.coverage)}</p>${issues}</details></section>`
+  }
   function rules(){
     return `<section class="section"><div class="between"><h2>Invariants & evidence</h2>${go('checks','Verification by PR '+arrow)}</div>
       <div class="stack">${checks.map(c=>{
         const anchor=evidence(c)
         return `<article class="panel test"><div class="between"><h3>${e(c.rule)}</h3>${badgeFor(statusOf(c))}</div><p>${rich(c.evidence)}</p>
-          ${c.command?`<details><summary>Before and after</summary><pre>${e(c.command)}</pre><b>Before</b><p>${rich(c.before)}</p><b>After</b><p>${rich(c.after)}</p></details>`:''}
+          ${observations(c)}
           ${button('trace:'+c.story+':'+c.step,ic('test')+'Trace evidence','link')}${fileButton(anchor.file,'View code '+arrow,anchor.line,anchor.side)}</article>`
       }).join('')}</div></section>`
   }
@@ -278,7 +317,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
         <h3>${rich(anchor.title||related[0]?.title||file.role||file.path.split('/').pop())}</h3>
         <div class="between">${fileButton(file.id,'Full diff '+arrow,anchor.line,anchor.side)}
         ${single&&!trace?button('file-read:'+part.index,state.read[file.id]?check+'File reviewed':'Mark file reviewed','outline',!!state.read[file.id]):''}</div>
-        ${related.map(f=>link('findings/'+findings.indexOf(f),ic('alert','orange')+(f===anchor?'Inspect finding':e(f.title)))).join('')}</div>
+        ${related.map(f=>link('findings/'+findings.indexOf(f),ic('alert','orange')+(independent(f)?'Independent review · ':'')+(f===anchor?'Inspect finding':e(f.title)))).join('')}</div>
       <div class="diff">${body}</div>
       <div class="note"><div class="between">${button('mark:'+part.index,marked?ic('check')+'Hunk reviewed':'Mark hunk reviewed','solid',marked)}
         ${trace?button('open:'+part.index,'In Review '+arrow,'link'):button('next','Next '+arrow,'link')}</div>
@@ -441,5 +480,5 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
     if(['step','pick','next','trace','inspect','nextstep','prevstep','unread'].includes(action))$('#v2-detail')?.scrollIntoView({block:'nearest'})
   })
   const views = {glance, understand, review, release:rollout}
-  return {routes,title,frame,mounted,markFile,exportLines,page:r=>views[r]()}
+  return {routes,title,frame,mounted,markFile,exportLines,page:r=>views[r]()+(r==='glance'?assessmentPanel():'')}
 })()

@@ -16,14 +16,12 @@ metadata:
 
 # PR review map
 
-Lead with the user-visible outcome and trace it through each PR's code and tests.
-For **every new single PR or stack with changed lines**, include `journey.prs` and
-`journey.v2` as specified in `references/scenarios.md`. Preserve old manifests on refresh.
-In `self`, export decisions and selected tasks. In `review`, check claims and draft
-selected comments and a verdict locally. Full report keeps its own graph, verdicts and notes.
-Default to English. Translate authored content and set `--lang` when requested.
-Use classic alone without `--scenarios` for changes without textual anchors or
-when all controls must be localized (guided controls stay English).
+Lead with behavior. For every new single PR or stack with changed lines, author
+`journey.prs` and `journey.v2` per `references/scenarios.md` and `references/assessment.md`.
+Preserve old manifests. Export decisions and tasks in `self`, check claims and draft comments
+and a verdict locally in `review`. Full report keeps its own graph, verdicts and notes.
+Default to English. Translate content and set `--lang` on request. Use classic without
+`--scenarios` for changes without textual anchors or fully localized controls.
 
 ## Full report
 
@@ -86,10 +84,8 @@ and 400 lines; `large` is over 60 files, 3000 lines, or 3 PRs; else `medium`.
 
 ## Workflow
 
-Keep your own context small: subagents read the diffs, scripts move the data, you
-write the narrative from their summaries. Work in a scratch directory (`$SCRATCH`);
-`$SKILL` is this skill's directory. The size tier (step 3 prints it) decides how much
-runs: steps 1 and 3 to 7 always.
+Work in `$SCRATCH` with scripts from `$SKILL`. Write from subagent summaries.
+Step 3 prints the size tier. Always run steps 1 and 3 through 7.
 
 ### 1. Pin the PRs and their ranges
 
@@ -116,6 +112,10 @@ It groups consecutive commits by scope and prints a table. Let the user confirm 
 adjust `chunks.json`; never rewrite their history. Then pass `--chunks
 $SCRATCH/chunks.json` to build_graph.py and gen_diffs.py in place of that PR's `--pr`,
 and fan out one change map per part. Details: `references/chunks.md`.
+
+After pinning, prepare the independent review packet in `references/assessment.md`.
+Start a separate reviewer in a fresh context with only owner requirements and raw
+diffs. If unavailable, record the reason. Keep this pass separate from change maps.
 
 ### 2. Fan out change maps (parallel, read-only)
 
@@ -157,16 +157,15 @@ Fix every "mapped to no node" file in the overlay rather than dropping `--strict
 
 ### 5. Write the narrative
 
-Write `$SCRATCH/scenarios.json` following `references/scenarios.md`. Use the change
-maps to author `journey.prs` in review order, one entry per graph key. Give each a goal,
-source, role in the stack, review questions and a worked example with sample values.
-Use a short outcome as the report title. Keep the overview to two short sentences.
-Start v2 with the main before/after change. Each side of the first comparison
-should fit in a short phrase. Keep details in the steps. Use short PR names for
-the graph and action verbs for step labels. Rate concrete risks at their changed
-lines. Reading priority alone does not determine severity. Include failure or boundary cases,
-cross-PR invariants, recorded checks and evidence-backed deployment constraints.
-Label gaps unverified. Never run PR code just to populate the report.
+Write `$SCRATCH/scenarios.json` per `references/scenarios.md`. Author one intent per PR
+in review order with goal, source, role, review questions and a worked example.
+Use a short outcome title, two-sentence overview, short PR names and active step labels.
+Compare the same outcome before and after in short phrases. Rate actual consequences
+at changed lines independently of reading priority. Include boundary cases, cross-PR
+invariants and evidence-backed deployment constraints. Add `journey.v2.assessment`
+with anchored complexity decisions, alternatives, trade-offs and independent finding IDs.
+Use recorded results or trusted probes on both revisions when authorized. Never run
+untrusted code. Separate illustrations from observations and label gaps unverified.
 Show only meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague.
 Group stories by behavior across PRs. Link steps to exact changed lines and tests to subjects.
 Give each finding a concrete example, consequence, recommendation where supported, alternatives
@@ -226,7 +225,7 @@ and it warns where the narrative still shows an old tip. Tour steps follow their
 ranges do not, so a changed file that has them is warned about. Parts survive: new
 commits become a new part, a rebase is remapped by patch-id or subject, and it stops
 when that fails. Before updating v2 `revisions`, recheck cases and rules against the new base
-and tip, replacing old results with new evidence or marking them unverified.
+and tip, repeat the assessment, replacing old results with new evidence or marking them unverified.
 Update the narrative lines and claims the new commits change, run
 `refresh.py $SCRATCH --assemble-only`, and republish. Run it only on a manifest your own runs
 wrote: it refuses keys, repositories, and ranges git could read as options and writes only inside `$SCRATCH`.
