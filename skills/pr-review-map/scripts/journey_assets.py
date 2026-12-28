@@ -15,17 +15,18 @@ def render(payload):
         raise ValueError("Missing journey data")
     v2 = "v2" in payload["journey"]
     reader = bool(payload["journey"].get("v2", {}).get("reader"))
-    styles = "\n".join(map(_asset, ("style.css", "journey.css", "examples.css")))
-    if v2:
-        styles += "\n" + _asset("v2.css")
-    if reader:
-        styles += "\n" + _asset("reader-shell.css") + "\n" + _asset("reader.css")
+    styles = "\n".join(map(_asset, (
+        "style.css", "journey.css", "examples.css",
+        *(("v2.css",) if v2 else ()),
+        *(("reader-shell.css", "reader.css", "reader-findings.css", "reader-draft.css") if reader else ()),
+        *(("verification.css",) if v2 else ()),
+    )))
     licence = _asset("vendor/LICENSE.highlight.js")
     scripts = "\n;\n".join(map(_asset, (
         "app.js", "vendor/highlight.min.js", "syntax.js", "diff.js", "examples.js",
         "review.js", "implementation.js", "journey.js",
-        *(("v2.js",) if v2 else ()),
-        *(("reader-shell.js", "reader-content.js") if reader else ()),
+        *(("v2.js", "verification.js") if v2 else ()),
+        *(("reader-shell.js", "reader-content.js", "reader-findings.js", "reader-draft.js") if reader else ()),
     )))
     # Highlight.js has a literal HTML comment opener in its XML grammar.
     scripts = scripts.replace("<!--", r"\x3c!--")

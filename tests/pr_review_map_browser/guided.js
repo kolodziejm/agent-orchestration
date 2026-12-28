@@ -209,22 +209,144 @@ module.exports = {
       await click('details.reader-implementation summary');
       t.check(page + ' expands actual diff', await ev(`!!$F.querySelector('details.reader-implementation[open] .target')`));
       await go('reader/review/0');
-      t.check(page + ' finding has evidence, recommendation and code', await ev(`!!$F.querySelector('.proof .reader-implementation')&&!!$F.querySelector('.recommend')&&!!$F.querySelector('.action')`));
-      if(page==='peer-v2-reader'){
-        await click('[data-reader-include]');
-        await ev(`(() => {const n=$F.querySelector('[data-reader-edit]');n.value='Check stock boundary';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true})()`);
-      }else{
-        await click('[data-reader-choice="accept"]');
-        await ev(`(() => {const n=$F.querySelector('[data-reader-note]');n.value='Check retry safety';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true})()`);
+      t.check(page + ' finding has evidence, recommendation and code', await ev(`!!$F.querySelector('.reader-evidence .reader-implementation')&&!!$F.querySelector('.reader-recommendation')&&!!$F.querySelector('.reader-work')`));
+      const choose = async mode => click('[data-reader-decision="'+mode+'"]');
+      const input = async (selector, value) => ev(`(() => {
+        const n=$F.querySelector(${JSON.stringify(selector)});
+        n.value=${JSON.stringify(value)};
+        n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true
+      })()`);
+      const value = async selector => ev(`$F.querySelector(${JSON.stringify(selector)}).value`);
+      const markdown = async () => ev(`$F.defaultView.eval('readerMarkdown()')`);
+      const count = async () => ev(`Number($F.querySelector('.reader-queue b').textContent)`);
+      await go('reader/decision');
+      t.check(page + ' disables copying an empty review', await ev(`$F.querySelector('[data-reader-copy]').disabled&&!!$F.querySelector('.reader-draft-empty')`));
+      await go('reader/review/0');
+      t.check(page + ' shows authored verification and four unselected choices', await ev(`
+        $F.querySelector('.reader-evidence').textContent.includes('Use a disposable test account.') &&
+        $F.querySelector('.reader-evidence').textContent.includes('The saved boundary remains visible.') &&
+        [...$F.querySelectorAll('.reader-decisions [data-reader-decision]')].map(b=>b.dataset.readerDecision).join(',')==='question,fix,later,dismissed' &&
+        [...$F.querySelectorAll('.reader-decisions button')].every(b=>b.getAttribute('aria-pressed')==='false') &&
+        !$F.querySelector('#reader-comment') && !!$F.querySelector('.reader-alternatives')
+      `));
+      t.check(page + ' offers a scoped verification prompt', await ev(`!!$F.querySelector('.reader-evidence [data-verification-copy]')`));
+      await click('.reader-evidence [data-verification-preview]');
+      const prompt = await value('.reader-evidence .agent-preview-body textarea');
+      t.check(page + ' previews pinned verification instructions', ['Use a disposable test account.','Open the editor.','Save and reopen the task.','The saved boundary remains visible.','PASS, FAIL or BLOCKED','Reviewed revision'].every(s=>prompt.includes(s)), prompt);
+      const head = await ev(`$F.defaultView.eval('byPR.get(readerFindingPr(findings[0])).head || byPR.get(readerFindingPr(findings[0])).sha')`);
+      t.check(page + ' pins the exact finding revision', !!head && prompt.includes(head), head);
+      await ev(`Object.defineProperty($F.defaultView.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{$F.defaultView.__promptCopy=text}}});$F.querySelector('[data-verification-copy]').click()`);
+      await new Promise(r=>setTimeout(r,150));
+      t.check(page + ' copies the exact prompt without adding a review comment', await ev(`$F.defaultView.__promptCopy===$F.querySelector('.reader-evidence .agent-preview-body textarea').value&&Number($F.querySelector('.reader-queue b').textContent)===0`));
+      await choose('question');
+      t.check(page + ' immediately includes a question', await count()===1 && !!(await value('#reader-comment')) && await ev(`$F.querySelector('[data-reader-decision="question"]').getAttribute('aria-pressed')==='true'`));
+      await input('#reader-comment','Question draft for boundary');
+      await input('#reader-private-note','Private reviewer note');
+      t.check(page + ' autosaves without copying private notes', (await markdown()).includes('Question draft for boundary') && !(await markdown()).includes('Private reviewer note'));
+      await choose('fix');
+      await input('#reader-comment','Fix draft for boundary');
+      t.check(page + ' switching mode replaces the included comment', await count()===1 && (await markdown()).includes('Fix draft for boundary') && !(await markdown()).includes('Question draft for boundary'));
+      await choose('question');
+      t.check(page + ' keeps independent mode drafts', await value('#reader-comment')==='Question draft for boundary');
+      await input('#reader-comment','');
+      t.check(page + ' removes an empty comment immediately', await count()===0 && !(await markdown()).includes('Question draft for boundary'));
+      await input('#reader-comment','Final boundary question');
+      for(const mode of ['later','dismissed']){
+        await choose(mode);
+        t.check(page + ' excludes '+mode+' and private text', await count()===0 && !(await markdown()).includes('Final boundary question') && !(await markdown()).includes('Private reviewer note') && await ev(`!$F.querySelector('#reader-comment')`));
+      }
+      await choose('question');
+      t.check(page + ' restores the selected draft', await count()===1 && await value('#reader-comment')==='Final boundary question');
+      await click('.reader-alternatives summary');
+      await choose('alt0');
+      await input('#reader-comment','Alternative boundary approach');
+      t.check(page + ' includes an alternative in one click', await count()===1 && (await markdown()).includes('Alternative boundary approach') && !(await markdown()).includes('Final boundary question'));
+      await choose('open');
+      t.check(page + ' clear keeps the draft private', await count()===0 && !(await markdown()).includes('Alternative boundary approach'));
+      await choose('question');
+      if(page==='stack-v2-reader'){
+        await go('reader/review/1');await choose('fix');await input('#reader-comment','Sibling client fix');
+        await go('reader/review/2');await choose('question');await input('#reader-comment','Service question');
       }
       await go('reader/decision');
-      t.check(page + ' has a verdict per PR and a draft', await ev(`new Set(Array.from($F.querySelectorAll('[data-reader-verdict]'),x=>x.dataset.pr)).size`)===prCount && await ev(`!!$F.querySelector('#reader-draft')&&!!$F.querySelector('[data-reader-copy]')&&!!$F.querySelector('[data-reader-download]')`));
-      await click('[data-reader-verdict="Approve"]');
-      t.check(page + ' exports local decisions and notes', await ev(`$F.querySelector('#reader-draft').value.includes('Approve')&&$F.querySelector('#reader-draft').value.includes(${JSON.stringify(page==='peer-v2-reader'?'Check stock boundary':'Check retry safety')})`));
+      t.check(page + ' has an editable local review without verdicts', await ev(`!!$F.querySelector('[data-reader-copy]')&&!$F.querySelector('[data-reader-verdict]')`));
+      const md=await markdown();
+      t.check(page + ' exports only selected comments', md.includes('Final boundary question') && !md.includes('Private reviewer note') && !md.includes('Fix draft for boundary') && !md.includes('Alternative boundary approach'),md);
+      if(page==='stack-v2-reader') t.check('review groups sibling file comments across PRs',md.includes('Sibling client fix')&&md.includes('Service question'),md);
+      await click('[data-reader-edit]');
+      await input('#reader-draft-edit','Edited review comment');
+      await click('[data-reader-save]');
+      t.check(page + ' saves review edits', (await markdown()).includes('Edited review comment'));
+      await click('[data-reader-remove]');
+      t.check(page + ' removes a review comment', !(await markdown()).includes('Edited review comment'));
+      await click('[data-reader-undo]');
+      t.check(page + ' undoes removal', (await markdown()).includes('Edited review comment'));
+      await ev(`Object.defineProperty($F.defaultView.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{$F.defaultView.__reviewCopy=text}}});$F.querySelector('[data-reader-copy]').click()`);
+      await new Promise(r=>setTimeout(r,150));
+      t.check(page + ' copies the full Markdown review', await ev(`$F.defaultView.__reviewCopy=== $F.defaultView.eval('readerMarkdown()')`));
+      await ev(`Object.defineProperty($F.defaultView.navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});$F.execCommand=()=>false;$F.querySelector('[data-reader-copy]').click()`);
+      await new Promise(r=>setTimeout(r,150));
+      t.check(page + ' offers selected text when copy is denied', await ev(`!$F.querySelector('.reader-copy-fallback').hidden && $F.querySelector('#reader-copy-text').selectionStart===0 && $F.querySelector('#reader-copy-text').selectionEnd===$F.querySelector('#reader-copy-text').value.length`));
+      await openPage(t.url(t.fixtures, 'guided', page + '.html'));
+      await go('reader/decision');
+      t.check(page + ' restores saved review after reload', (await markdown()).includes('Edited review comment'));
+      await go('checks');
+      t.check(page + ' only offers verification prompts for unverified checks', await ev(`[...$F.querySelectorAll('.verification-evidence')].every(c=>!!c.querySelector('[data-verification-copy]')===(c.querySelector('.check-heading .badge')?.textContent.trim()==='unverified'))`));
+      t.check(page + ' includes unlinked verification prompts', await ev(`[...$F.querySelectorAll('.verification-evidence')].some(c=>c.textContent.includes('Keyboard navigation works')&&!!c.querySelector('[data-verification-copy]'))`));
+      if(page==='stack-v2-reader'){
+        t.check('verification prompts stay on the owning PR and step', await ev(`(() => {
+          const cards=[...$F.querySelectorAll('.verification-evidence')];
+          const linked=cards.find(c=>c.textContent.includes('Boundary remains visible'))?.querySelector('.agent-preview-body textarea')?.value;
+          const standalone=cards.find(c=>c.textContent.includes('Keyboard navigation works'))?.querySelector('.agent-preview-body textarea')?.value;
+          const heads=$F.defaultView.eval("['A','C'].map(id=>byPR.get(id).head||byPR.get(id).sha)");
+          return !!linked&&!!standalone&&heads[0]!==heads[1]&&
+            linked.includes(heads[1])&&!linked.includes(heads[0])&&linked.includes('web/ui/ItemList.tsx')&&!linked.includes('src/logic/item.service.ts')&&
+            standalone.includes(heads[0])&&!standalone.includes(heads[1])&&standalone.includes('src/logic/item.service.ts')&&!standalone.includes('web/ui/ItemList.tsx')&&
+            linked.includes('The saved boundary remains visible.')&&standalone.includes('Keyboard focus stays visible.')&&
+            !linked.includes('Keyboard focus stays visible.')&&!standalone.includes('The saved boundary remains visible.');
+        })()`));
+      }
       await go('reader/review/0');
-      t.check(page + ' restores saved review', await ev(page==='peer-v2-reader'?`$F.querySelector('[data-reader-include]').checked&&$F.querySelector('[data-reader-edit]').value==='Check stock boundary'`:`$F.querySelector('[data-reader-choice="accept"]').getAttribute('aria-pressed')==='true'&&$F.querySelector('[data-reader-note]').value==='Check retry safety'`));
+      t.check(page + ' restores private note locally', await value('#reader-private-note')==='Private reviewer note');
       for(const legacy of ['review','findings','checks']) t.check(page + ' keeps '+legacy+' available', await go(legacy));
     }
+    await openPage(t.url(t.fixtures, 'guided', 'legacy-reader.html'));
+    await ev(`$F.location.hash='#reader/review/0'`);
+    t.check('legacy reader supports findings without authored guides', await hashIs('#reader/review/0') && await ev(`!!$F.querySelector('.reader-work')&&$F.querySelector('.reader-evidence').textContent.includes('Confirm the expected client response.')`));
+    await ev(`$F.location.hash='#checks'`);
+    await hashIs('#checks');
+    t.check('legacy pending checks retain a verification prompt', await ev(`[...$F.querySelectorAll('.verification-evidence')].some(c=>c.textContent.includes('Boundary remains visible')&&!!c.querySelector('[data-verification-copy]'))`));
+    await openPage(t.url(t.fixtures, 'guided', 'peer-v2-reader.html'));
+    await ev(`$F.location.hash='#reader/review/0'`);
+    await hashIs('#reader/review/0');
+    await ev(`$F.querySelector('[data-reader-decision="question"]').click()`);
+    await ev(`(() => {const n=$F.querySelector('#reader-comment');n.value='Peer-only isolation marker';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true})()`);
+    await openPage(t.url(t.fixtures, 'guided', 'single-v2-reader.html'));
+    t.check('self and peer reviews keep separate local drafts', await ev(`!$F.defaultView.eval('readerMarkdown()').includes('Peer-only isolation marker')`));
+    // Transfer only this isolated test report's local state between two files
+    // with the same report key and different authored guidance.
+    const setInput = async (selector, value) => ev(`(() => {
+      const n=$F.querySelector(${JSON.stringify(selector)});n.value=${JSON.stringify(value)};
+      n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true
+    })()`);
+    const route = async hash => { await ev(`$F.location.hash=${JSON.stringify(hash)}`); return hashIs(hash); };
+    const chooseGuide = async mode => { await ev(`$F.querySelector('[data-reader-decision="${mode}"]').click()`); await new Promise(r=>setTimeout(r,150)); };
+    await route('#reader/review/0');
+    await chooseGuide('question');await setInput('#reader-comment','Old question variant');
+    await chooseGuide('fix');await setInput('#reader-comment','Old fix variant');
+    await setInput('#reader-private-note','Private guide note');
+    const savedGuideState = await ev(`$F.defaultView.eval('storedRead(key)')`);
+    await openPage(t.url(t.fixtures, 'guided', 'revised-guide.html'));
+    await ev(`$F.defaultView.eval(${JSON.stringify('storedWrite(key,'+JSON.stringify(savedGuideState)+')')})`);
+    await openPage(t.url(t.fixtures, 'guided', 'revised-guide.html'));
+    await route('#reader/decision');
+    t.check('changed guide clears included comments until reviewed again', await ev(`$F.defaultView.eval('readerMarkdown()')===''&&$F.querySelector('[data-reader-copy]').disabled`));
+    const archive = await ev(`$F.querySelector('.reader-stale-text')?.value`);
+    t.check('changed guide preserves old variants and notes privately', !!archive&&['Old question variant','Old fix variant','Private guide note'].every(s=>archive.includes(s)), archive);
+    await route('#reader/review/0');await chooseGuide('question');
+    t.check('changed guide presents the new suggestion', await ev(`$F.querySelector('#reader-comment').value==='Can the new boundary be checked?'`));
+    const revisedMarkdown = await ev(`$F.defaultView.eval('readerMarkdown()')`);
+    t.check('new selection excludes archived text from export', revisedMarkdown.includes('Can the new boundary be checked?')&&!['Old question variant','Old fix variant','Private guide note'].some(s=>revisedMarkdown.includes(s)), revisedMarkdown);
     await B.open(t.url(t.fixtures, 'guided', 'single-v2-reader.html') + '#read/0');
     let outerReader = false;
     for (let i=0;i<60;i++) {

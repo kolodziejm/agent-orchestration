@@ -1548,6 +1548,44 @@ def guided(d: Path) -> dict:
                  name, d / (name + ".html"), extra=("--mode", mode, "--scenarios", model))
         if name in ("stack-v2", "peer-v2", "single-v2"):
             reader_data = json.loads(json.dumps(source_data))
+            reader_data["review"][0]["alternatives"] = [{
+                "action": "Validate the response in the client.",
+                "tradeoff": "The client owns another boundary check.",
+                "verify": "Exercise the null response in the client.",
+            }]
+            reader_data["review"][0]["reviewGuide"] = {
+                "question": "Can the boundary be checked on the actual client?",
+                "request": "Check the boundary before returning the result.",
+                "steps": ["Open the test client.", "Submit the boundary input."],
+                "expected": "The boundary is accepted once.",
+                "status": "The code was reviewed. The client was not run.",
+                "alternativeRequests": ["Keep the current behavior and measure the boundary."
+                                        for _ in reader_data["review"][0].get("alternatives", [])],
+            }
+            plan = {
+                "surface": "Mobile app", "setup": "Use a disposable test account.",
+                "steps": ["Open the editor.", "Save and reopen the task."],
+                "expected": "The saved boundary remains visible.",
+                "evidence": "Capture a redacted screen recording.",
+                "limit": "The mobile save has not been exercised.",
+            }
+            reader_data["review"][0]["verificationPlan"] = dict(plan)
+            if name == "stack-v2":
+                # Two comments in one file and a third on another PR exercise
+                # grouping without introducing additional verification claims.
+                sibling = dict(reader_data["review"][0], id="empty-list-sibling",
+                               title="Check repeated client responses")
+                sibling.pop("verificationPlan")
+                other = dict(sibling, id="service-boundary", title="Check the service boundary",
+                             ref="A:src/logic/item.service.ts", line=3)
+                reader_data["review"].extend([sibling, other])
+            reader_checks = reader_data["journey"]["v2"]["checks"]
+            reader_checks[0]["findingId"] = reader_data["review"][0]["id"]
+            reader_checks[0]["verificationPlan"] = dict(plan, surface="Web and mobile")
+            reader_checks.append({"story": 0, "step": 0, "status": "unverified",
+                                  "rule": "Keyboard navigation works", "evidence": "Keyboard use is untested.",
+                                  "verificationPlan": dict(plan, surface="Browser and policy review",
+                                                           expected="Keyboard focus stays visible.")})
             reader_cases = reader_data["journey"]["v2"]["cases"]
             reader_cases.append(dict(reader_cases[0], input="A second example", before="Before retry", after="After retry"))
             reader_data["journey"]["v2"]["reader"] = {
@@ -1568,6 +1606,27 @@ def guided(d: Path) -> dict:
             assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
                      name + "-reader", d / (name + "-reader.html"),
                      extra=("--mode", mode, "--scenarios", reader_model))
+            if name == "single-v2":
+                # The same report identity with only the authored guide changed
+                # must require another review of previously selected comments.
+                revised = json.loads(json.dumps(reader_data))
+                revised["review"][0]["reviewGuide"]["question"] = "Can the new boundary be checked?"
+                revised["review"][0]["reviewGuide"]["request"] = "Check the revised boundary."
+                revised_model = d / "revised-guide.json"
+                revised_model.write_text(json.dumps(revised), encoding="utf-8")
+                assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
+                         name + "-reader", d / "revised-guide.html",
+                         extra=("--mode", mode, "--scenarios", revised_model))
+                legacy = json.loads(json.dumps(reader_data))
+                legacy["review"][0].pop("reviewGuide", None)
+                legacy["review"][0].pop("verificationPlan", None)
+                for check in legacy["journey"]["v2"]["checks"]:
+                    check.pop("verificationPlan", None)
+                legacy_model = d / "legacy-reader.json"
+                legacy_model.write_text(json.dumps(legacy), encoding="utf-8")
+                assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
+                         "Legacy reader", d / "legacy-reader.html",
+                         extra=("--mode", mode, "--scenarios", legacy_model))
             if name == "stack-v2":
                 # The same PRs as independent changes, each with its own local story.
                 independent = json.loads(json.dumps(reader_data))
@@ -1587,7 +1646,8 @@ def guided(d: Path) -> dict:
                         chapter.pop("findingId", None)
                     chapters.append(chapter)
                 independent["stories"] = split
-                independent["review"][0]["stories"] = [2]
+                for finding in independent["review"]:
+                    finding["stories"] = [("A", "B", "C").index(finding["ref"].split(":", 1)[0])]
                 v2["reader"] = {"relations": [], "chapters": chapters}
                 v2["cases"] = [dict(c, story=i, steps=[0]) for i in range(3) for c in v2["cases"]]
                 v2["checks"] = [dict(c, story=2, step=0) for c in v2["checks"]]

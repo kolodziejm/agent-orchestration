@@ -176,6 +176,50 @@ class JourneyDataTests(unittest.TestCase):
                 self.prepare()
             obj[field] = previous
 
+    def test_decision_guides_and_plans(self):
+        model = self.add_v2()
+        finding = self.data["review"][0]
+        finding["alternatives"] = [dict(action="Use a server check", tradeoff="More work", verify="Test access")]
+        guide = dict(question="Can a denied customer open the view?", request="Please check access before rendering.",
+                     steps=["Deny the test account.", "Open the view."], expected="The view stays closed.",
+                     status="Only the service was tested.", alternativeRequests=["Could the server enforce access?"],
+                     timeline=[dict(label="Before", start="Day 1", end="Day 3", span=2),
+                               dict(label="After", start="Day 2", end="Day 3", span=1)])
+        plan = dict(surface="Mobile app", setup="Use a denied test account.",
+                    steps=["Open the view."], expected="The view stays closed.",
+                    evidence="Service test passed.", limit="The phone was not checked.")
+        finding.update(reviewGuide=guide, verificationPlan=plan)
+        check = model["checks"][0]
+        check.update(status="unverified", findingId="risk-1", verificationPlan=plan)
+        for field in ("command", "before", "after"):
+            del check[field]
+        self.graph["prs"][0]["repo"] = "owner/repo"
+        self.graph["prs"][1]["repo"] = "/Users/private/repo"
+        result = self.prepare()
+        self.assertEqual(result["journey"]["findings"][0]["reviewGuide"], guide)
+        self.assertEqual(result["journey"]["findings"][0]["verificationPlan"], plan)
+        self.assertEqual(result["journey"]["v2"]["checks"][0]["verificationPlan"], plan)
+        prs = {pr["id"]: pr for pr in result["journey"]["prs"]}
+        self.assertEqual(prs["A"]["repo"], "owner/repo")
+        self.assertEqual(prs["B"]["repo"], "")
+        self.assertEqual(prs["A"]["head"], "aaaaaaa")
+        scenarios.validate_embedded(result, self.graph, self.diffs)
+        for obj, field, invalid in ((guide, "alternativeRequests", []), (guide, "steps", []),
+                                    (guide, "question", ""), (guide["timeline"][0], "span", True),
+                                    (guide["timeline"][0], "end", "Day 4"), (plan, "steps", [""]),
+                                    (plan, "surface", None), (plan, "extra", "unexpected")):
+            previous = obj.get(field)
+            obj[field] = invalid
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.prepare()
+            if previous is None:
+                del obj[field]
+            else:
+                obj[field] = previous
+        check.update(status="passed", command="test", before="Allowed", after="Denied")
+        with self.assertRaisesRegex(ValueError, "unverified check"):
+            self.prepare()
+
     def test_reader_relationships_and_legacy(self):
         model = self.add_v2()
         self.assertNotIn("reader", self.prepare()["journey"]["v2"])

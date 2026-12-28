@@ -4,12 +4,11 @@ One skill, one page, two readers. `assemble.py --mode self|review` (default `sel
 `self`) switches the decision cards, the gate, and the copy buttons; the graph, diffs, budget, notes, tours, parts, and refresh
 are the same.
 
-For new English reports start in the guided view described in `scenarios.md`. In
-`self` export the decision report or just the chosen actions for an agent. In `review`
-keep the author's claims and existing discussion distinct from suggested comments.
-Only selected comments and the reviewer's own line notes go into the local Markdown
-draft with their chosen verdict. This draft never triggers posting. The controls below
-belong to **Full report**, which keeps its own state and GitHub JSON workflow.
+For new English reports start in the guided view described in `scenarios.md`.
+In both modes, My review copies chosen comments by PR and file. Verification
+prompts are copied separately. In `review` keep the author's claims and existing
+discussion distinct from suggested comments. Private notes stay local. The controls
+below belong to **Full report**, which keeps its own state and GitHub JSON workflow.
 
 | | `self` (your PR, before review) | `review` (a colleague's PR) |
 | --- | --- | --- |

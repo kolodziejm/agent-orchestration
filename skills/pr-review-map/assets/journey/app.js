@@ -25,8 +25,8 @@ Object.assign(paths,{home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',r
 const $=s=>document.querySelector(s),data=JSON.parse($('#data').textContent),{prs=[],files=[],stories=[],findings=[]}=data
 const peer=data.mode==='review'?(data.peer||{}):(data.peer||null),singlePeer=Boolean(peer&&prs.length===1),fileMap=new Map(files.map(f=>[f.id,f])),e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),rich=v=>e(v).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')
 const key='review-map:journey:'+(data.mode||'self')+':'+(data.storageKey||prs.map(p=>p.sha||p.head||p.id).join('-'))
-const mapFields=['ratings','fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta','readerVerdicts','readerChapters','readerReviewed','readerHeads','readerCursor']
-const state={ratings:Object.create(null),fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),readerVerdicts:Object.create(null),readerChapters:Object.create(null),readerReviewed:Object.create(null),readerHeads:Object.create(null),readerCursor:Object.create(null),staleNotes:[]}
+const mapFields=['ratings','fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta','readerVerdicts','readerChapters','readerReviewed','readerHeads','readerCursor','readerItems','readerGuideFingerprints']
+const state={ratings:Object.create(null),fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),readerVerdicts:Object.create(null),readerChapters:Object.create(null),readerReviewed:Object.create(null),readerHeads:Object.create(null),readerCursor:Object.create(null),readerItems:Object.create(null),readerGuideFingerprints:Object.create(null),staleNotes:[]}
 let stateChanged=false
 function storedRead(k){try{return window.localStorage.getItem(k)}catch{}try{return window.parent!==window?window.parent.localStorage.getItem(k):null}catch{return null}}
 function storedWrite(k,v){try{window.localStorage.setItem(k,v);return true}catch{}try{if(window.parent!==window){window.parent.localStorage.setItem(k,v);return true}}catch{}return false}
@@ -39,6 +39,12 @@ try{
 if(typeof state.dark!=='boolean')state.dark=window.matchMedia?.('(prefers-color-scheme: dark)')?.matches||document.documentElement.dataset.theme==='dark'
 const fingerprint=value=>{let a=2166136261,b=0x9e3779b9;const s=JSON.stringify(value);for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}return (a>>>0).toString(36)+'-'+(b>>>0).toString(36)}
 const rememberStale=entry=>{if(!state.staleNotes.some(x=>x.key===entry.key&&x.reason===entry.reason))state.staleNotes.push(entry);stateChanged=true}
+function archiveReaderDraft(id,item,reason,meta={}){
+ if(!item||!(item.added?.body||item.note||Object.values(item.text||{}).some(Boolean)||Object.values(item.recovered||{}).some(Boolean)))return
+ const draft=JSON.parse(JSON.stringify(item))
+ rememberStale({key:'reader:'+id+':'+fingerprint(draft),kind:'finding',findingId:id,...meta,
+   edit:item.added?.body,note:item.note,readerDraft:draft,reason})
+}
 const currentFiles=Object.create(null),changedPRs=new Set(),fileById=new Map(files.map(f=>[f.id,f]))
 files.forEach(f=>currentFiles[f.id]=fingerprint(f.diff||''))
 const oldFiles=state.fileFingerprints||Object.create(null)
@@ -58,11 +64,31 @@ state.fileFingerprints=currentFiles
 const currentFindings=Object.create(null),currentFindingMeta=Object.create(null)
 findings.forEach(f=>{currentFindings[f.id]=fingerprint([f.title,f.body,f.file,f.line,f.side,f.comment,f.recommendation,f.alternatives]);currentFindingMeta[f.id]={title:f.title||'',file:f.file||''}})
 for(const id of Object.keys(state.findingFingerprints||{}))if(!currentFindings[id]||state.findingFingerprints[id]!==currentFindings[id]){
+ const reader=state.readerItems[id]
+ if(reader){
+  archiveReaderDraft(id,reader,currentFindings[id]?'finding changed':'finding removed',state.findingMeta[id]||{})
+  state.readerItems[id]={status:'open',text:{},added:null,note:''}
+ }
  const note=state.notes[id],edit=state.edits[id],decision=state.decisions[id],comment=state.included[id]
  if(note||edit||decision||comment)rememberStale({key:'finding:'+id,kind:'finding',findingId:id,...(state.findingMeta[id]||{}),note,edit,decision,included:comment,reason:currentFindings[id]?'finding changed':'finding removed'})
  delete state.notes[id];delete state.edits[id];delete state.decisions[id];delete state.included[id];delete state.alt[id];stateChanged=true
 }
 state.findingFingerprints=currentFindings;state.findingMeta=currentFindingMeta
+// Keep the legacy fingerprint unchanged. Guided copy and evidence have their
+// own fingerprint so revised suggestions cannot silently retain an old choice.
+const guideFingerprints=Object.create(null)
+for(const f of findings){
+ const current=fingerprint([f.context,f.reviewGuide,f.verificationPlan,f.evidenceMethod,f.evidenceDetail,
+   f.verify,f.why,f.type,f.kind,f.level,f.when])
+ guideFingerprints[f.id]=current
+ if(!state.readerGuideFingerprints[f.id]&&state.readerItems[f.id])stateChanged=true
+ if(state.readerGuideFingerprints[f.id]&&state.readerGuideFingerprints[f.id]!==current){
+  archiveReaderDraft(f.id,state.readerItems[f.id],'finding guide changed',currentFindingMeta[f.id])
+  if(state.readerItems[f.id])state.readerItems[f.id]={status:'open',text:{},added:null,note:''}
+  stateChanged=true
+ }
+}
+state.readerGuideFingerprints=guideFingerprints
 if(data.v2?.reader){
  for(const p of prs){
   const head=String(p.head||p.sha||'')
@@ -72,7 +98,12 @@ if(data.v2?.reader){
  for(const id of changedPRs){
   delete state.readerVerdicts[id]
   for(const c of data.v2.reader.chapters||[])if(c.pr===id)delete state.readerChapters[c.story]
-  for(const f of findings)if(fileById.get(f.file)?.pr===id)delete state.readerReviewed[f.id]
+  for(const f of findings)if(fileById.get(f.file)?.pr===id){
+   delete state.readerReviewed[f.id]
+   const item=state.readerItems[f.id]
+   archiveReaderDraft(f.id,item,'revision changed',{title:f.title,file:f.file})
+   if(item)state.readerItems[f.id]={status:'open',text:{},added:null,note:''}
+  }
  }
 }
 changedPRs.forEach(id=>{delete state.walked[id]})

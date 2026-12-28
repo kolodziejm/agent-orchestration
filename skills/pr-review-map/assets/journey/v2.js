@@ -271,6 +271,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
         ?`<p><b>Check method</b> · ${e(c.method)}</p>`:''}
       ${c.next?`<p><b>Next check</b> · ${rich(c.next)}</p>`:c.status==='unverified'?`<p><b>Next check</b> · Verify ${rich(c.expected||c.rule)}.</p>`:''}
       ${observations(c)}
+      ${statusOf(c)==='unverified'?verificationControl(c.findingId,c):''}
       <div class="actions">${button('trace:'+c.story+':'+c.step,'Trace evidence '+arrow,'link')}
       ${fileButton(anchor.file,'View code '+arrow,anchor.line,anchor.side)}
       ${f&&!options.noFinding?link('findings/'+findings.indexOf(f),'Related finding '+arrow):''}</div></article>`

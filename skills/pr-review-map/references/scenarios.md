@@ -1,10 +1,10 @@
 # Scenario view authoring
 
 For new English reports, pass `$SCRATCH/scenarios.json` to `assemble.py --scenarios`
-and include `journey` with `v2`. Both single PRs and stacks open on Glance. The reader can follow each PR through worked
+and include `journey` with `v2`. Both single PRs and stacks open on Overview. The reader can follow each PR through worked
 examples, its place in the change, review questions, code, tests and findings.
 The **Full report** link opens the original narrative and detailed graph. Old scenario
-files without `journey` retain the Understand / Explore / Review workspace.
+files without `journey` retain the classic workspace.
 
 The guided UI uses English controls. Match the requested language in authored content. Write concise, natural wording for an engineer new to this
 implementation. Explain behavior and consequence before class names. Keep code identifiers
@@ -110,7 +110,8 @@ Check each claim against the pinned diff. Distinguish Verified, Partial and Unve
 Keep existing discussion separate from suggestions. Use empty lists for missing threads
 or claims and never invent provenance. Use `Approve`, `Comment` or `Request changes` for
 a suggested verdict and explain the evidence. Give each review finding a proposed inline
-`comment`. The reviewer edits, selects and exports comments and chooses their own verdict.
+`comment`. The reviewer can edit and copy chosen comments in My review. The full report
+keeps its separate verdict and posting controls.
 Keep publication in the explicitly confirmed workflow in `modes.md`.
 
 ### Stories
@@ -158,8 +159,7 @@ update the explanation when behavior changed.
 
 ### Review findings
 
-Review items are decisions in the scenario workflow. They have their own stable `id` and
-saved selection. They do not set a classic brief risk/decision verdict, change the
+Review items have their own stable `id` and saved selection. They do not set a classic brief risk/decision verdict, change the
 classic gate, or create a GitHub review comment. Keep a finding in one review item and
 do not repeat the same finding as both a risk and a decision.
 
@@ -233,20 +233,12 @@ and the final tip. Do not infer success from a command name or PR description.
 
 ## Reader choices and exports
 
-In `self`, the guided review supports accepting a recommendation, choosing an alternative,
-rejecting the recommendation, accepting a risk, deferring an item, or asking a question.
-An item with insufficient evidence has no recommendation to accept. Only accepted
-recommendations and selected alternatives become tasks in **Copy agent instructions**.
-The editable Markdown preview is the exact text copied or downloaded as agent
-instructions. A changed decision invalidates a prior edited draft. The decision report
-includes every finding, its selected state, rationale, verification, alternatives, and
-reviewer notes. It can be copied or downloaded separately.
-
-An accepted risk, rejection, deferral, or open question is useful review context, but it
-is not permission to implement a change. The generated agent instructions include only
-accepted recommendations and selected alternatives. External configuration steps may be
-listed for the agent to prepare and verify; they do not authorize a production change or
-deployment.
+In both modes, choosing Question, Suggested fix or an alternative includes its
+editable comment in My review. Save for later and Dismiss leave it out. Private notes
+remain local and never enter the copied review. My review groups comments by PR and
+file and copies them as Markdown. Verification prompts can be copied separately
+for an agent to run against the reviewed revision. Copying never posts a review
+or authorizes changes to production.
 
 The scenario state uses its own storage key. Give it a stable value derived from the
 report identity so decisions and local notes survive rebuilds. Preserve the classic
@@ -257,7 +249,7 @@ viewer storage key and IDs independently.
 For new reports add the assessment from `references/assessment.md` to this `journey.v2` example. Keep `journey.prs`, optional peer metadata,
 stories, findings and verification as above. Existing inputs without v2 keep the
 previous viewer. Use graph keys even when display names or PR numbers collide.
-Glance uses the first story's first comparison. Write that row for the whole
+Overview uses the first story's first comparison. Write that row for the whole
 change and put the most useful story first. Keep both cells concise enough
 to read side by side. Give each value a meaning and unit in both the default
 row and input variants. For example, “A ten-day reminder blocked the edit”

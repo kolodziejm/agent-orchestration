@@ -17,9 +17,9 @@ metadata:
 # PR review map
 
 Lead with behavior. For every new single PR or stack with changed lines, author
-`journey.prs` and `journey.v2` per `references/scenarios.md`, `references/reader.md` and `references/assessment.md`.
-Preserve old manifests. Export decisions and tasks in `self`, check claims and draft comments
-and a verdict locally in `review`. Full report keeps its own graph, verdicts and notes.
+`journey.prs` and `journey.v2` per `references/scenarios.md`, `references/reader.md`, `references/decision-guide.md` and `references/assessment.md`.
+Preserve old manifests. In both modes, My review collects chosen comments locally.
+Review claims against the diff in `review`. Full report keeps its own graph, verdicts and notes.
 Default to English. Translate content and set `--lang` on request. Use classic without
 `--scenarios` for changes without textual anchors or fully localized controls.
 
@@ -170,7 +170,7 @@ to findings with examples and recommendations without repeating explanations. De
 each risk's evidence method and limits. Use trusted probes when authorized. Never run untrusted code.
 Separate illustrations from observations and label gaps unverified.
 Show meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague. Group stories by actual behavior. Link steps to changed lines and tests to subjects.
-Give each finding an example, consequence, supported recommendation, alternatives and verification. On refresh keep IDs stable and recheck claims, examples and anchors.
+Give each finding a review guide and concrete verification plan per `references/decision-guide.md`. On refresh keep IDs stable and recheck claims, examples and anchors.
 
 Write `$SCRATCH/narrative.html` following `references/narrative.md`: the title header, the brief, the single
 `<!-- review-map:graph -->` line, then the relevant diagrams, the bullets per PR, and "Before merging" (a small

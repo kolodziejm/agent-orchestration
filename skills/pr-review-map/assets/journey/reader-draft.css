@@ -1,0 +1,94 @@
+/* One collection of comments, grouped by the files they describe. */
+.rm-reader .reader-draft {
+  --ink:var(--text,#1b1b31);--subtle:var(--sub,#626580);--edge:var(--line,#dfe1ed);
+  --paper:var(--bg,#fff);--fog:var(--sidebar,#f7f8fb);--link:var(--brand,#493bd4);--wash:var(--tint,#f0eeff);
+  color:var(--ink);max-width:930px;margin:auto;padding-bottom:60px;min-width:0;
+}
+.reader-draft [hidden] {display:none!important}
+.reader-draft :is(svg,button) {flex-shrink:0}
+.reader-draft :is(a,button) {font-size:14px;letter-spacing:-.01em;line-height:1.35;font-weight:570;display:inline-flex;align-items:center;gap:7px;cursor:pointer;background:transparent;color:var(--link);border-radius:7px;min-height:32px;border:0;text-decoration:none}
+.reader-draft button {padding:5px 8px;justify-content:center}
+.reader-draft a:hover {text-decoration:underline;text-underline-offset:3px}
+.reader-draft button:hover:not(:disabled) {background:var(--wash);color:var(--link)}
+.reader-draft :is(button,a).my-solid {background:var(--link);color:var(--paper);font-size:15px;line-height:1.3;padding:12px 18px;font-weight:600;min-height:44px;border-radius:9px;justify-content:center;gap:9px}
+.reader-draft :is(button,a).my-solid:hover:not(:disabled) {background:var(--link);color:var(--paper);text-decoration:none;filter:brightness(.93)}
+.reader-draft button:disabled {opacity:.48;cursor:default}
+.reader-draft .my-head {display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;background:var(--paper);position:sticky;top:0;z-index:4;padding:15px 0 17px;border-bottom:1px solid var(--edge);margin-top:-10px}
+.rm-reader .my-head h1 {margin:0 0 7px;font-size:clamp(34px,3.7vw,46px);line-height:1.08;letter-spacing:-.048em}
+.rm-reader .reader-draft p,.reader-draft .my-group-heading small {color:var(--subtle);font-size:14px;line-height:1.5;margin:0}
+.rm-reader .my-head p {font-size:15px}
+.rm-reader .reader-draft .my-helper {padding-top:12px}
+.reader-draft .my-feedback:empty {display:none}
+.reader-draft .my-feedback:not(:empty) {margin:12px 0 0;font-size:14px;color:var(--link);font-weight:550}
+.reader-draft .my-group {margin-top:37px}
+.reader-draft .my-group-heading {display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-bottom:15px}
+.rm-reader .reader-draft h2 {margin:0;font-size:23px;line-height:1.25;letter-spacing:-.028em;display:flex;gap:11px;align-items:center;flex-wrap:wrap}
+.reader-draft .my-group-heading h2 span {display:inline-flex;align-items:center;gap:7px;font-size:15px;color:var(--link);background:var(--wash);font-weight:640;letter-spacing:-.01em;padding:5px 10px 5px 8px;border-radius:7px}
+.reader-draft .my-file {border:1px solid var(--edge);border-radius:13px;overflow:hidden;margin-bottom:16px}
+.rm-reader .reader-draft .my-file h3 {display:flex;align-items:center;gap:9px;margin:0;background:var(--fog);color:var(--subtle);line-height:1.45;padding:13px 20px}
+.reader-draft .my-file h3 code {min-width:0;color:var(--ink);font:500 13.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:normal;overflow-wrap:anywhere;letter-spacing:-.015em;background:none;padding:0}
+.reader-draft .my-comment {border-top:1px solid var(--edge);padding:15px 21px 20px}
+.reader-draft .my-comment-head {display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin:0 0 7px}
+.reader-draft .my-kind {font-size:12px;color:#0c7057;background:#e8f7f0;line-height:1.5;font-weight:620;padding:3px 8px;border-radius:6px}
+.dark .reader-draft .my-kind {color:#81dbbe;background:#15332e}
+.reader-draft .my-question,.dark .reader-draft .my-question {background:var(--wash);color:var(--link)}
+.reader-draft .my-comment-head>a {font-size:13px;color:var(--subtle)}
+.reader-draft .my-actions {margin-left:auto;display:inline-flex;gap:4px;align-items:center}
+.reader-draft .my-actions button {color:var(--subtle);font-size:13.5px}
+.reader-draft .my-actions button[data-my-remove]:hover {color:#b32b42;background:#fff0f3}
+.reader-draft .my-actions svg {width:14px;height:14px}
+.reader-draft .my-body {font-size:16px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;max-width:90ch}
+.reader-draft .my-edit-actions {display:flex;align-items:center;gap:10px;padding-top:10px}
+.reader-draft .my-edit-actions .my-solid {min-height:38px;padding:8px 12px;font-size:14px}
+.rm-reader .reader-draft label {font-size:13px;margin:10px 0 7px;display:block;font-weight:550;color:var(--subtle)}
+.rm-reader .reader-draft textarea {width:100%;margin:0;box-sizing:border-box;font:inherit;line-height:1.55;font-size:16px;resize:vertical;min-height:110px;border:1px solid var(--edge);border-radius:8px;background:var(--paper);color:var(--ink);padding:12px 13px}
+.reader-draft .my-removed {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:16px;border:1px solid var(--edge);border-radius:9px;background:var(--fog);padding:9px 14px;font-size:14px}
+.reader-draft .my-empty {margin:36px 0 0;border-radius:16px;padding:50px 21px;border:1px solid var(--edge);display:flex;flex-direction:column;align-items:center;text-align:center}
+.reader-draft .my-empty>span {display:grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--wash);color:var(--link);margin-bottom:20px}
+.reader-draft .my-empty>span svg {width:26px;height:26px}
+.rm-reader .my-empty h2 {font-size:25px;text-wrap:balance}
+.rm-reader .my-empty p {max-width:455px;margin:10px 0 24px;line-height:1.65;font-size:15px;text-wrap:pretty}
+.rm-reader .my-empty p strong {color:var(--ink)}
+.reader-draft .my-local {margin-top:45px;padding-top:26px;border-top:1px solid var(--edge)}
+.rm-reader .reader-draft .my-local h2 {font-size:19px;margin:0 0 5px;gap:7px}
+.rm-reader .my-local p {margin:0 0 11px}
+.rm-reader .reader-draft details.my-list {background:none;border:0;border-bottom:1px solid var(--edge);border-radius:0;padding:0;margin:0}
+.rm-reader .reader-draft .my-list summary {padding:12px 0;font-size:15px;color:var(--ink);font-weight:580;cursor:pointer}
+.reader-draft .my-list a {display:flex;gap:10px;width:100%;padding:5px 3px 12px;text-align:left;justify-content:flex-start;font-weight:480}
+.reader-draft .my-list a span {overflow-wrap:anywhere}
+.reader-draft .my-list a b {color:var(--subtle);font-size:13px;font-weight:570}
+.reader-draft .my-list a svg {margin-left:auto}
+.rm-reader .reader-draft footer {border-top:0;padding:0;margin:23px 0 0}
+@media(max-width:620px){
+  .rm-reader .reader-draft {padding-bottom:30px}
+  .reader-draft .my-head {gap:12px;padding:12px 0;align-items:flex-start}
+  .rm-reader .reader-draft .my-head h1 {font-size:31px}
+  .rm-reader .reader-draft .my-head p,.rm-reader .reader-draft .my-helper {font-size:13px}
+  .reader-draft .my-head button.my-copy {font-size:14px;min-height:42px;width:100%}
+  .reader-draft .my-group {margin-top:25px}
+  .rm-reader .reader-draft h2 {font-size:20px;gap:7px}
+  .reader-draft .my-group-heading {margin-bottom:11px}
+  .reader-draft .my-group-heading small {display:none}
+  .reader-draft .my-group-heading h2 span {font-size:13px}
+  .rm-reader .reader-draft .my-file h3 {padding:11px 12px;align-items:start}
+  .reader-draft .my-file h3 code {font-size:12.5px}
+  .reader-draft .my-comment {padding:11px 12px 16px}
+  .reader-draft .my-comment-head {gap:6px}
+  .reader-draft .my-comment-head a {font-size:12px}
+  .reader-draft .my-kind {font-size:11.5px;padding:3px 6px}
+  .reader-draft .my-actions {gap:0}
+  .reader-draft .my-actions button {min-height:35px;font-size:12.5px;padding:4px 6px}
+  .reader-draft .my-actions svg {display:none}
+  .reader-draft .my-body {font-size:15px}
+  .reader-draft .my-empty {padding:35px 18px;margin-top:25px}
+  .reader-draft .my-empty p {font-size:14px}
+}
+@media(max-height:600px){.reader-draft .my-head{position:static}}
+
+.reader-draft [hidden] {display:none!important}
+.reader-draft .reader-copy-fallback textarea {width:100%;min-height:180px}
+.reader-draft .reader-stale-drafts {margin-top:16px}
+.reader-draft .reader-stale-drafts h3 {font-size:16px;margin:0 0 5px}
+.reader-draft .reader-stale-draft {border-bottom:1px solid var(--line);padding:10px 0}
+.reader-draft .reader-stale-draft summary {cursor:pointer;color:var(--brand);font-weight:550}
+.reader-draft .reader-stale-text {min-height:110px;width:100%;margin-top:5px}

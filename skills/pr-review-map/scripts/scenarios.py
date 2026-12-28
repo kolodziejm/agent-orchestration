@@ -51,6 +51,48 @@ def _choice(item, where, field, choices):
     return value
 
 
+def _shape(item, where, allowed):
+    if not isinstance(item, dict) or set(item) - set(allowed.split()):
+        raise ValueError(f"{where} must be an object with only these fields: {allowed}")
+
+
+def _strings(value, where):
+    return [_text(s, f"{where}[{i}]") for i, s in enumerate(_array(value, where, required=True))]
+
+
+def _verification_plan(value, where):
+    _shape(value, where, "surface setup steps expected evidence limit")
+    result = _fields(value, where, "surface setup expected evidence limit")
+    result["steps"] = _strings(value.get("steps"), where + ".steps")
+    return result
+
+
+def _review_guide(value, where, alternatives):
+    _shape(value, where, "question request steps expected status alternativeRequests timeline")
+    result = _fields(value, where, "question request expected status")
+    result["steps"] = _strings(value.get("steps"), where + ".steps")
+    options = _array(value.get("alternativeRequests"), where + ".alternativeRequests")
+    if len(options) != len(alternatives):
+        raise ValueError(f"{where}.alternativeRequests must match alternatives")
+    result["alternativeRequests"] = [_text(s, f"{where}.alternativeRequests[{i}]") for i, s in enumerate(options)]
+    if "timeline" in value:
+        rows = _array(value["timeline"], where + ".timeline")
+        if len(rows) != 2:
+            raise ValueError(f"{where}.timeline needs two ranges")
+        result["timeline"] = []
+        for i, row in enumerate(rows):
+            loc = f"{where}.timeline[{i}]"
+            _shape(row, loc, "label start end span")
+            fields = _fields(row, loc, "label start end")
+            span = row.get("span")
+            if type(span) is not int or not 1 <= span <= 36500:
+                raise ValueError(f"{loc}.span must be an integer from 1 to 36500")
+            result["timeline"].append(dict(fields, span=span))
+        if result["timeline"][0]["end"] != result["timeline"][1]["end"]:
+            raise ValueError(f"{where}.timeline ranges must share an end")
+    return result
+
+
 class _References:
     def __init__(self, graph, diffs):
         self.files = {}
@@ -134,6 +176,10 @@ def _review(item, where, refs, count):
     options = _array(item.get("alternatives", []), f"{where}.alternatives")
     out["alternatives"] = [_fields(a, f"{where}.alternatives[{i}]", "action tradeoff verify")
                            for i, a in enumerate(options)]
+    if "reviewGuide" in item:
+        out["reviewGuide"] = _review_guide(item["reviewGuide"], where + ".reviewGuide", options)
+    if "verificationPlan" in item:
+        out["verificationPlan"] = _verification_plan(item["verificationPlan"], where + ".verificationPlan")
     actions = [out["recommendation"]] + [a["action"] for a in out["alternatives"]]
     if len({" ".join(a.split()).casefold() for a in actions}) != len(actions):
         raise ValueError(f"{where} repeats an action")
@@ -196,7 +242,7 @@ def _v2(raw, graph, stories, refs, review):
     checks = []
     for i, row in enumerate(_array(raw.get("checks"), "journey.v2.checks", required=True)):
         where = f"journey.v2.checks[{i}]"
-        shape(row, where, "story step rule status evidence command before after capture findingId method next expected")
+        shape(row, where, "story step rule status evidence command before after capture findingId method next expected verificationPlan")
         item = _fields(row, where, "rule evidence")
         item.update(anchor(row, where))
         for field in ("findingId", "method", "next", "expected"):
@@ -205,6 +251,10 @@ def _v2(raw, graph, stories, refs, review):
         if "findingId" in item and item["findingId"] not in {f["id"] for f in review}:
             raise ValueError(f"{where}.findingId must refer to an existing review ID")
         status = _choice(row, where, "status", ("passed", "failed", "unverified"))
+        if "verificationPlan" in row:
+            if status != "unverified":
+                raise ValueError(f"{where}.verificationPlan requires an unverified check")
+            item["verificationPlan"] = _verification_plan(row["verificationPlan"], where + ".verificationPlan")
         if status != "unverified":
             item.update(_fields(row, where, "command before after"))
         elif any(k in row for k in ("command", "before", "after")):
@@ -503,10 +553,21 @@ def _journey(data, graph, refs, stories, review, title, storage_key, mode):
             raise ValueError(f"{where}.examples must include at least one example")
         intent.update(focus=focus, layers=layers, tests=tests, examples=examples)
         display_name = str(raw.get("name") or key)
+        base, head = raw.get("base") or "", raw.get("tip") or ""
+        # Captures pin full commits. Never attach a stale capture to a new tip.
+        for check in source.get("v2", {}).get("checks", []):
+            capture = check.get("capture") or {}
+            if (capture.get("pr") == key and base and head
+                    and str(capture.get("base", "")).startswith(base)
+                    and str(capture.get("tip", "")).startswith(head)):
+                base, head = capture["base"], capture["tip"]
+                break
         row = {
             "id": key, "name": display_name, "title": raw.get("title") or display_name,
             "short": intent["short"], "group": intent["group"],
             "sha": raw.get("tip") or "", "head": raw.get("tip") or "",
+            "verificationHead": head, "verificationBase": base,
+            "repo": raw["repo"] if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", str(raw.get("repo") or "")) else "",
             "depends": [dep for dep in keys if dep in dependencies[key]],
             "verification": "", "intent": intent, "examples": examples,
         }

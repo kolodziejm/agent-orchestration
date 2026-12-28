@@ -1,0 +1,18 @@
+[data-agent-recipe] {display:block;min-width:0;margin:13px 0 0;max-width:100%;text-align:left}
+[data-agent-recipe] .agent-tools {display:flex;align-items:center;gap:6px 17px;flex-wrap:wrap}
+[data-agent-recipe] .agent-tools button {border:none;background:none;display:inline-flex;align-items:center;gap:8px;padding:8px 0;color:var(--brand,#493bce);font:inherit;font-size:14px;font-weight:580;cursor:pointer;line-height:1.35;min-height:36px;border-radius:6px}
+[data-agent-recipe] .agent-tools .agent-copy {border:1px solid color-mix(in srgb,var(--brand,#493bce) 28%,var(--line,#ddd));background:var(--bg,#fff);padding:10px 13px;border-radius:8px;letter-spacing:-.01em}
+[data-agent-recipe] .agent-tools .agent-copy:hover {background:var(--tint,#efefff);border-color:var(--brand,#493bce)}
+[data-agent-recipe] .agent-tools .agent-preview {font-size:13px;font-weight:530;color:var(--sub,#626580)}
+[data-agent-recipe] .agent-tools .agent-preview:hover {text-decoration:underline;text-underline-offset:3px}
+[data-agent-recipe] .agent-tools .agent-copy.agent-copied {color:var(--green,#137356);border-color:currentColor}
+[data-agent-recipe] .agent-preview-body {margin-top:13px}
+[data-agent-recipe] .agent-preview-body[hidden] {display:none}
+[data-agent-recipe] .agent-preview-body label {display:block;font:inherit;font-size:13px;font-weight:590;line-height:1.5;color:var(--sub,#626580)}
+body [data-agent-recipe] .agent-preview-body textarea {display:block;font:inherit;font-weight:430;line-height:1.55;font-size:14px;color:var(--text,#1b1b31);background:var(--bg,#fff);border:1px solid var(--line,#ddd);resize:vertical;min-height:165px;height:285px;field-sizing:fixed;width:100%;max-width:100%;box-sizing:border-box;margin:7px 0 0;padding:13px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px}
+[data-agent-recipe] .agent-feedback:not(:empty) {margin:9px 0 0;color:var(--sub,#626580);font-size:13px;line-height:1.5}
+@media(max-width:550px){
+ [data-agent-recipe] .agent-tools {justify-content:space-between;gap:4px 8px}
+ [data-agent-recipe] .agent-tools .agent-copy {font-size:13px;padding:10px;gap:6px}
+ [data-agent-recipe] .agent-tools .agent-preview {font-size:12px}
+}
