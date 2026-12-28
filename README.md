@@ -137,28 +137,35 @@ check. Where `uv` is unavailable, the documented local fallback is:
 PYTHON=.venv/bin/python ./scripts/check
 ```
 
-It ends with `./scripts/check-browser`, about 530 headless-Chrome checks of the
-`pr-review-map` viewer in `tests/pr_review_map_browser/`: one file per feature and
-one shared harness, `lib.js`, which drives Chrome over the DevTools protocol with
-Node's built-in WebSocket. `fixtures.py` builds every review page they open from
-small synthetic git repositories through the skill's own scripts into a temporary
-directory. Suites run in light and dark, at 1440 and 800 px where layout matters,
-four at once (about 40 s, `--jobs N` to change), and print one line per suite plus
-each failure; any failure exits non-zero. They need Node 22 or newer and Chrome or
-Chromium (found on `PATH` or in the usual install location; `CHROME=/path/to/binary`
-names another). Whatever is missing is skipped with the reason, and with nothing
-left to run the command exits 0: without Node or Chrome everything skips, without
-network access to cdnjs (the viewer loads highlight.js from it) the highlighting
-suites skip and the rest run offline, and without micromark the CommonMark checks of
-copied notes skip. `SKIP_BROWSER_CHECKS=1 ./scripts/check` leaves the browser checks
-out.
+The [PR review map app](https://github.com/kolodziejm/pr-review-map) owns its
+generator, reader, Python tests and browser checks. This repository tests the
+skill launcher and delivery through the harness bundles, including offline
+installation from a pinned Git checkout.
 
-```bash
-(cd tests/pr_review_map_browser && npm ci)    # optional: the pinned micromark for the CommonMark checks
-./scripts/check-browser                       # every suite
-./scripts/check-browser --only hubs,refresh --verbose
-./scripts/check-browser --shots /tmp/shots    # also write screenshots to look at
+## PR review map on a new computer
+
+Install your harness below and run the launcher from the installed skill, or
+from this checkout.
+
+```sh
+python3 skills/pr-review-map/scripts/map.py install
+python3 skills/pr-review-map/scripts/map.py doctor
+python3 skills/pr-review-map/scripts/map.py root
 ```
+
+The first command downloads the pinned public revision into a shared per-user
+directory. Each release has its own directory. An existing installation can
+be used offline. The [skill instructions](skills/pr-review-map/SKILL.md)
+also cover installing from an existing clone. All skill-capable
+harnesses on that machine use the same release. The app can also run separately
+from a checkout via `bin/pr-review-map`.
+
+Use the same skill revision on work and personal machines to get the same
+viewer. Reports embed code changes. Keep each project's reports and captures
+within its approved environment. Review drafts stay in the local browser.
+When updating the app, pin the released commit and matching version in
+`skills/pr-review-map/scripts/map.py`, run the checks, then reinstall the skill
+and pinned app. Existing reports retain their embedded viewer.
 
 ## Installation
 
@@ -316,61 +323,14 @@ from this repository. Preserve your custom agents, skills and instructions.
   explanation of a change before and after it is made; a harness may invoke them
   itself or the user may request them. `promote-changes-to-prod` ships a reviewed
   pull request through `develop` and `master` to a Railway deployment and runs only
-  when the user asks for it. `pr-review-map` builds an interactive HTML review map
-  for a change of any size, one pull request, a branch, or a stack of dependent ones,
-  starting with the overall behavior change. New reports with changed lines use
-  `journey.prs` and `journey.v2` in `scenarios.json`. Glance maps dependencies,
-  Understand connects examples and recorded checks to changed lines, Review
-  shares hunk progress across behavior, risk and PR queues, and Release explores
-  deployment combinations using explicit rules. See the [scenario format](skills/pr-review-map/references/scenarios.md).
-  Existing manifests retain their original view. Owners can
-  export decisions and selected tasks. Reviewers can edit a local Markdown draft
-  with selected comments and their verdict. **Full report** opens the detailed
-  brief (what changes for users,
-  one table of contract changes, the risks ranked across all PRs, what was never
-  tested, the decisions), then, as the change grows, a reading budget (lines to read
-  of those changed, a bar of must read / read / skim / skip, the files to read by PR)
-  and a per-PR reading list of the changed files with their real dependencies drawn as
-  arcs, each file classed by attention (a chip, mechanical rows dimmed, an "Only what
-  to read" filter, focus line ranges), links across the stack, an optional map that
-  above 40 core files opens on a zoomable overview of areas, and each file's
-  neighbourhood and side-by-side diff beside it. A small change (one PR, at most 10
-  files and 400 lines) gets the brief, the diffs, and an open step list, no map; a
-  large one (over 60 files, 3000 lines, or 3 PRs) adds the budget. Also tours that walk
-  each flow across tabs and parts, review notes on lines, files, or whole PRs that copy
-  as Markdown for an agent (the report's `path:line` references open their lines and
-  each decision becomes a note in one click), the files resolved by hand in merges
-  marked, a full-window workspace, a generated merge order, diagrams when they matter,
-  the changes per PR as short bullets, and what to check before merging. It has two
-  modes (`--mode self|review`, default `self`): for your own change the decisions are
-  yours to pick and the page ends in "Ready for review" with "Copy fix brief"; for a
-  colleague's change they are the author's choices to agree or disagree with, and it
-  ends in Approve, Comment, or Request changes with "Copy review". Each mode reads
-  the change's own words: `pr_context.py` (read-only `gh`) fetches a colleague's PR
-  title, description, and linked issues, and the brief lists their claims as
-  verified, partly, or missing against the code; for your own change the brief lists
-  what the plan or ask did not call for and what it called for that is missing. In
-  `self`, "Copy PR description" turns the brief into a PR body (summary, contract
-  changes, risks, decisions, what was not tested, where to start, verification). In
-  `review`, `pr_context.py --pr N` also reads the head commit's CI checks and the review
-  threads already on the PR, and `assemble.py --context KEY=PATH` turns them into a
-  generated CI block (passed / failed / pending, the failing checks linked) and
-  unresolved threads under their lines in the diff (resolved and outdated ones counted,
-  not drawn); `refresh.py` fetches them again. "Copy for GitHub" copies the review as
-  JSON (the event from the gate, the body, a comment per line note), and
-  `post_review.py` posts it with `gh` only after a `--dry-run` the user has seen and
-  confirmed, refuses when the PR head has moved, and on a later run edits changed
-  comments and posts only new ones; after a posted review the next refresh says what
-  changed since it and badges those files;
-  `chunks.py` splits a pull request too large for one map into parts cut from its
-  commits, shown as tabs grouped under it with each shared file's whole-PR diff a
-  toggle away; `refresh.py` rebuilds it after the branches move, flagging changed
-  files and moved or stale notes, keeping the parts, and moving tour steps with
-  their code; it carries its viewer template, Python scripts, and subagent prompts
-  as supporting files and is covered by `tests/test_pr_review_map.py` and the
-  headless-Chrome checks in `tests/pr_review_map_browser/`. Every generator except DeepSeek Harness
-  copies them into its bundle, the OpenCode, Claude Code, Pi, and OMP installers
-  install them into the harness's skills directory, and Codex takes a manual copy.
+  when the user asks for it.
+  `pr-review-map` connects the harness to the
+  [standalone review app](https://github.com/kolodziejm/pr-review-map).
+  It explains changes per PR, presents realistic examples and separates
+  scenario frequency, evidence and impact. My review collects selected
+  comments by PR and file for a single Markdown export. See
+  [PR review map on a new computer](#pr-review-map-on-a-new-computer).
+  All generators except DeepSeek Harness include this skill.
 - `evaluations/` — versioned evaluation configuration validated by `validate.py`.
 
 ## Security

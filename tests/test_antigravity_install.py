@@ -35,6 +35,7 @@ class AntigravityInstallTests(unittest.TestCase):
             self.assertTrue((target / "rules" / "AGENTS.md").is_file())
             self.assertTrue((target / "agents" / "worker.md").is_file())
             self.assertTrue((target / "skills" / "pr-review-map" / "SKILL.md").is_file())
+            self.assertTrue((target / "skills" / "pr-review-map" / "scripts" / "map.py").is_file())
             self.assertTrue((target / ".agent-orchestration.manifest.json").is_file())
 
             # Preserves operator-authored content outside managed markers in rules/AGENTS.md.
