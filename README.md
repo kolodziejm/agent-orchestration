@@ -168,6 +168,14 @@ is shared by the user's harnesses and stays on that computer. Set
 `PR_REVIEW_MAP_HOME` to a private absolute directory for a separate library.
 Export HTML on demand for an offline copy containing the reviewed code and
 evidence. Local notes, comments and progress stay in the library.
+For a new guided review, the agent checks each candidate before import and
+records the outcome. To revisit an existing map, ask the agent to recheck the
+findings and give it the local review URL or ID. The agent can prepare inputs
+with `recheck ID --out NEW_DIRECTORY`, run the checks, and import the directory
+with `open NEW_DIRECTORY --require-verification --no-open`. Opening a review
+by ID simply resumes it. Private notes and selected comments stay in the
+original review.
+
 When updating the app, pin the released commit and matching version in
 `skills/pr-review-map/scripts/map.py`, run the checks, then reinstall the skill
 and pinned app. Application updates leave the SQLite library in place.
