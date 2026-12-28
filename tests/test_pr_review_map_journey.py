@@ -154,6 +154,121 @@ class JourneyDataTests(unittest.TestCase):
         model["assessment"]["independent"] = dict(status="unavailable", coverage="No reviewer", findingIds=[])
         self.assertEqual(self.prepare()["journey"]["v2"]["assessment"]["independent"]["status"], "unavailable")
 
+    def test_verification_evidence_links_and_legacy_compatibility(self):
+        model = self.add_v2()
+        original = self.prepare()
+        self.assertNotIn("findingId", original["journey"]["v2"]["checks"][0])
+        check = model["checks"][0]
+        check.update(status="failed", findingId="risk-1", method="API probe",
+                     next="Repeat the denial test in staging.", expected="Reject denied requests.")
+        finding = self.data["review"][0]
+        finding.update(evidenceMethod="API probe", evidenceDetail="Local fake service returned 200.")
+        result = self.prepare()
+        self.assertEqual(result["journey"]["v2"]["checks"][0]["findingId"], "risk-1")
+        self.assertEqual(result["journey"]["findings"][0]["evidenceMethod"], "API probe")
+        scenarios.validate_embedded(result, self.graph, self.diffs)
+        for obj, field, invalid in ((check, "findingId", "missing"), (check, "method", ""),
+                                    (check, "next", 2), (check, "expected", None),
+                                    (finding, "evidenceMethod", []), (finding, "evidenceDetail", "")):
+            previous = obj[field]
+            obj[field] = invalid
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.prepare()
+            obj[field] = previous
+
+    def test_reader_relationships_and_legacy(self):
+        model = self.add_v2()
+        self.assertNotIn("reader", self.prepare()["journey"]["v2"])
+        chapter = dict(story=0, pr="A", context="A customer opens a view.",
+                       problem="Access must be checked.", change="The policy checks access.",
+                       exampleTitle="Denied request", takeaway="The view stays closed.",
+                       primary=0, steps=[0, 1],
+                       timeline=[dict(label="Before", start="Day 1", end="Day 2", span=1),
+                                 dict(label="After", start="Day 1", end="Day 3", span=2)])
+        reader = dict(relations=[dict(kind="dependency", **{"from": "A", "to": "B"},
+                                      reason="The view consumes the service policy.")], chapters=[chapter])
+        model["reader"] = reader
+        self.data["review"][0]["context"] = "A denied customer opens the view."
+        result = self.prepare()
+        self.assertEqual(result["journey"]["v2"]["reader"], reader)
+        self.assertEqual(result["journey"]["findings"][0]["context"], self.data["review"][0]["context"])
+        scenarios.validate_embedded(result, self.graph, self.diffs)
+        for kind in ("feature", "conflict"):
+            reader["relations"][0]["kind"] = kind
+            self.prepare()
+        reader["relations"][0]["kind"] = "dependency"
+        for patch in (dict(from_="B"), dict(to="missing")):
+            rel = reader["relations"][0]
+            old = rel.copy()
+            rel.update({"from": patch["from_"]} if "from_" in patch else patch)
+            with self.assertRaises(ValueError):
+                self.prepare()
+            rel.clear()
+            rel.update(old)
+        reader["relations"] = []
+        with self.assertRaisesRegex(ValueError, "graph edge"):
+            self.prepare()
+        self.graph["crossEdges"] = []
+        with self.assertRaisesRegex(ValueError, "mixed PR"):
+            self.prepare()
+        reader["relations"] = [dict(kind="feature", **{"from": "A", "to": "B"}, reason="Shared access flow.")]
+        self.prepare()
+        for field, value in (("primary", 99), ("steps", [0]), ("pr", "missing"),
+                             ("timeline", [dict(label="x", start="x", end="x", span=True)])):
+            old = chapter[field]
+            chapter[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.prepare()
+            chapter[field] = old
+
+    def test_reader_independent_and_single_pr(self):
+        model = self.add_v2()
+        self.graph["crossEdges"] = []
+        story = self.data["stories"][0]
+        second = dict(story, steps=[story["steps"][1]])
+        story["steps"] = [story["steps"][0]]
+        self.data["stories"].append(second)
+        model["cases"][0]["steps"] = [0]
+        model["cases"].append(dict(model["cases"][0], story=1))
+        model.pop("release")
+        chapter = dict(story=0, pr="A", context="Access", problem="Unknown access",
+                       change="Check access", exampleTitle="Denied", takeaway="Denied", primary=0, steps=[0])
+        model["reader"] = dict(relations=[], chapters=[chapter, dict(chapter, story=1, pr="B")])
+        result = self.prepare()
+        scenarios.validate_embedded(result, self.graph, self.diffs)
+        chapter["findingId"] = "risk-1"
+        chapter["findingComparison"] = [dict(label="Before", detail="Allowed"),
+                                         dict(label="After", detail="Denied")]
+        self.data["review"][0]["stories"] = [1]
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            self.prepare()
+        self.data["review"][0]["stories"] = []
+        self.prepare()
+        self.data["review"][0]["ref"] = "B:view.ts"
+        with self.assertRaisesRegex(ValueError, "anchor to a selected PR"):
+            self.prepare()
+        self.data["review"][0]["ref"] = "A:policy.py"
+        chapter["findingComparison"][0]["detail"] = ""
+        with self.assertRaisesRegex(ValueError, "nonempty string"):
+            self.prepare()
+        del chapter["findingComparison"]
+        del chapter["findingId"]
+        self.data["review"][0]["stories"] = [0]
+        model["reader"]["chapters"][1]["story"] = 0
+        with self.assertRaisesRegex(ValueError, "duplicate story"):
+            self.prepare()
+
+        # A single PR needs no relationship or additional story.
+        self.graph["prs"].pop()
+        self.data["journey"]["prs"].pop("B")
+        self.data["stories"].pop()
+        model["revisions"].pop("B")
+        model["cases"].pop()
+        model["release"] = {"rules": [{"story": 0, "step": 0, "present": ["A"], "level": "check", "reason": "Check access."}]}
+        model["reader"]["chapters"].pop()
+        self.data["review"] = []
+        self.prepare()
+
     def test_v2_stale_base_or_tip_invalidates_evidence(self):
         self.add_v2()
         view = self.prepare("review")

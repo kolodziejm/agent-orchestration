@@ -22,7 +22,10 @@
   }
   function switchReport() {
     const pr = linkedPR();
-    const guided = !location.hash || location.hash === '#guided' || !!pr;
+    // Earlier standalone readers used the outer hash. Story positions can
+    // change on regeneration, so resume at the overview for these bookmarks.
+    const oldReader = data.v2?.reader && /^#(?:read\/\d+|overview|decision|review(?:\/\d+)?)$/.test(location.hash);
+    const guided = !location.hash || location.hash === '#guided' || !!pr || !!oldReader;
     if (guided && !classic.hidden) window.dispatchEvent(new Event('review-map:scenarios'));
     document.body.style.padding = guided ? '0' : padding;
     host.hidden = !guided;

@@ -50,6 +50,7 @@ function issue(f) {
       '<p>' + rich(f.body || "") + '</p>',
       storyLinks ? '<div class="flex story-links">' + storyLinks + '</div>' : "",
       exampleSet('finding', f.examples, f.kind),
+      data.v2 ? v2View.findingEvidence(f) : '',
       f.recommendation ? '<div class="advice"><strong>Recommendation</strong><p>' + rich(f.recommendation) + '</p>' + (f.why ? '<p>' + rich(f.why) + '</p>' : "") + '</div>' :
         '<div class="advice"><strong>Insufficient evidence</strong><p>' + rich(f.why) + '</p></div>',
       '<p class="dim">' + [f.type, f.when, f.effort, f.codeChange].filter(Boolean).map(rich).join(" · ") + '</p>',

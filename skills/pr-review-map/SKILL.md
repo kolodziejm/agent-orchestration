@@ -3,7 +3,7 @@ name: pr-review-map
 description: >-
   Build an interactive HTML review map for a change of any size: one pull request, a
   branch, or a stack of dependent pull requests, possibly across repositories. Start with
-  the behavior change. Explore scenarios, invariants, before/after evidence and partial
+  the behavior change. Explore scenarios, verification and partial
   rollouts. Review real diff hunks by behavior, risk or PR. Review recommendations
   with alternative actions and Markdown exports. Keep the detailed brief, dependency
   graph, reading budget, and merge checks in the same page. Use it when the
@@ -17,7 +17,7 @@ metadata:
 # PR review map
 
 Lead with behavior. For every new single PR or stack with changed lines, author
-`journey.prs` and `journey.v2` per `references/scenarios.md` and `references/assessment.md`.
+`journey.prs` and `journey.v2` per `references/scenarios.md`, `references/reader.md` and `references/assessment.md`.
 Preserve old manifests. Export decisions and tasks in `self`, check claims and draft comments
 and a verdict locally in `review`. Full report keeps its own graph, verdicts and notes.
 Default to English. Translate content and set `--lang` on request. Use classic without
@@ -160,16 +160,17 @@ Fix every "mapped to no node" file in the overlay rather than dropping `--strict
 Write `$SCRATCH/scenarios.json` per `references/scenarios.md`. Author one intent per PR
 in review order with goal, source, role, review questions and a worked example.
 Use a short outcome title, two-sentence overview, short PR names and active step labels.
-Compare the same outcome before and after in short phrases. Rate actual consequences
-at changed lines independently of reading priority. Include boundary cases, cross-PR
-invariants and evidence-backed deployment constraints. Add `journey.v2.assessment`
+Compare outcomes before and after. Rate consequences at changed lines independently of reading priority.
+Include boundary cases and real cross-PR expectations where applicable, plus deployment constraints.
+Add `journey.v2.reader` with grounded relationships and plain-English chapters, and `journey.v2.assessment`
 with anchored complexity decisions, alternatives, trade-offs and independent finding IDs.
-Use recorded results or trusted probes on both revisions when authorized. Never run
-untrusted code. Separate illustrations from observations and label gaps unverified.
-Show only meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague.
-Group stories by behavior across PRs. Link steps to exact changed lines and tests to subjects.
-Give each finding a concrete example, consequence, recommendation where supported, alternatives
-and verification. On refresh keep IDs stable and recheck all claims, examples and anchors.
+Put passed and unverified checks under Verification. Give each check its method and
+plain-English expectation, and each unverified check a concrete next step. Link failures
+to findings with examples and recommendations without repeating explanations. Describe
+each risk's evidence method and limits. Use trusted probes when authorized. Never run untrusted code.
+Separate illustrations from observations and label gaps unverified.
+Show meaningful responsibilities in **How it fits**. Add `journey.peer` for a colleague. Group stories by actual behavior. Link steps to changed lines and tests to subjects.
+Give each finding an example, consequence, supported recommendation, alternatives and verification. On refresh keep IDs stable and recheck claims, examples and anchors.
 
 Write `$SCRATCH/narrative.html` following `references/narrative.md`: the title header, the brief, the single
 `<!-- review-map:graph -->` line, then the relevant diagrams, the bullets per PR, and "Before merging" (a small

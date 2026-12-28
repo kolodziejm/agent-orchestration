@@ -139,6 +139,9 @@ def _review(item, where, refs, count):
         raise ValueError(f"{where} repeats an action")
     if "comment" in item:
         out["comment"] = _text(item["comment"], f"{where}.comment")
+    for field in ("evidenceMethod", "evidenceDetail", "context"):
+        if field in item:
+            out[field] = _text(item[field], f"{where}.{field}")
     if "examples" in item:
         out["examples"] = item["examples"]
     return out
@@ -181,7 +184,7 @@ def _v2(raw, graph, stories, refs, review):
         step = index(row.get("step"), len(stories[story]["steps"]), where + ".step")
         return {"story": story, "step": step}
 
-    shape(raw, "journey.v2", "revisions checks cases release assessment")
+    shape(raw, "journey.v2", "revisions checks cases release assessment reader")
     keys = {pr["key"] for pr in graph["prs"]}
     revisions = raw.get("revisions")
     if not isinstance(revisions, dict) or set(revisions) != keys:
@@ -193,9 +196,14 @@ def _v2(raw, graph, stories, refs, review):
     checks = []
     for i, row in enumerate(_array(raw.get("checks"), "journey.v2.checks", required=True)):
         where = f"journey.v2.checks[{i}]"
-        shape(row, where, "story step rule status evidence command before after capture")
+        shape(row, where, "story step rule status evidence command before after capture findingId method next expected")
         item = _fields(row, where, "rule evidence")
         item.update(anchor(row, where))
+        for field in ("findingId", "method", "next", "expected"):
+            if field in row:
+                item[field] = _text(row[field], f"{where}.{field}")
+        if "findingId" in item and item["findingId"] not in {f["id"] for f in review}:
+            raise ValueError(f"{where}.findingId must refer to an existing review ID")
         status = _choice(row, where, "status", ("passed", "failed", "unverified"))
         if status != "unverified":
             item.update(_fields(row, where, "command before after"))
@@ -237,6 +245,123 @@ def _v2(raw, graph, stories, refs, review):
         cases.append(dict(item, story=story, steps=steps))
 
     result = dict(revisions=revisions, checks=checks, cases=cases)
+    if "reader" in raw:
+        reader = raw["reader"]
+        shape(reader, "journey.v2.reader", "relations chapters")
+        node_pr = {node["id"]: pr["key"] for pr in graph["prs"] for node in pr.get("nodes", [])}
+        edges = {(node_pr.get(e.get("from")), node_pr.get(e.get("to")))
+                 for e in graph.get("crossEdges", [])}
+        prerequisites = {(b, a) for a, b in edges if a and b and a != b}
+        relations = []
+        connected = {key: set() for key in keys}
+        seen_relations = set()
+        related_pairs = set()
+        for i, rel in enumerate(_array(reader.get("relations"), "journey.v2.reader.relations")):
+            loc = f"journey.v2.reader.relations[{i}]"
+            shape(rel, loc, "kind from to reason")
+            item = _fields(rel, loc, "from to reason")
+            kind = _choice(rel, loc, "kind", ("dependency", "feature", "conflict"))
+            a, b = item["from"], item["to"]
+            if a not in keys or b not in keys or a == b:
+                raise ValueError(f"{loc}: relation needs two distinct existing PR keys")
+            pair = (kind, a, b) if kind == "dependency" else (kind, *sorted((a, b)))
+            if pair in seen_relations:
+                raise ValueError(f"{loc}: duplicate relation")
+            seen_relations.add(pair)
+            if kind == "dependency" and (a, b) not in prerequisites:
+                raise ValueError(f"{loc}: dependency needs a graph edge from {b} to prerequisite {a}")
+            connected[a].add(b)
+            connected[b].add(a)
+            related_pairs.add(frozenset((a, b)))
+            relations.append(dict(item, kind=kind))
+        for a, b in edges:
+            if a and b and a != b and frozenset((a, b)) not in related_pairs:
+                raise ValueError(f"journey.v2.reader.relations must explain graph edge {a} → {b}")
+
+        def owners_connected(owners):
+            if not owners:
+                return True
+            reached = {next(iter(owners))}
+            while True:
+                expanded = reached | {n for k in reached for n in connected[k] if n in owners}
+                if expanded == reached:
+                    return reached == owners
+                reached = expanded
+
+        def step_owner(story, step):
+            return stories[story]["steps"][step]["ref"].split(":", 1)[0]
+
+        for i, story in enumerate(stories):
+            owners = {step_owner(i, n) for n in range(len(story["steps"]))}
+            if not owners_connected(owners):
+                raise ValueError(f"stories[{i}]: mixed PR steps need a declared relationship")
+        chapters = []
+        seen_stories, covered = set(), set()
+        for i, chapter in enumerate(_array(reader.get("chapters"), "journey.v2.reader.chapters", required=True)):
+            loc = f"journey.v2.reader.chapters[{i}]"
+            shape(chapter, loc, "story pr context problem change exampleTitle takeaway primary steps headers exampleIntro findingId diagram problemTitle changeTitle timeline findingComparison")
+            item = _fields(chapter, loc, "pr context problem change exampleTitle takeaway")
+            story = index(chapter.get("story"), len(stories), loc + ".story")
+            if story in seen_stories:
+                raise ValueError(f"{loc}: duplicate story")
+            seen_stories.add(story)
+            steps = [index(n, len(stories[story]["steps"]), loc + ".steps")
+                     for n in _array(chapter.get("steps"), loc + ".steps", required=True)]
+            if len(set(steps)) != len(steps):
+                raise ValueError(f"{loc}: duplicate steps")
+            owners = {step_owner(story, n) for n in steps}
+            if item["pr"] not in owners:
+                raise ValueError(f"{loc}: PR must own a selected step")
+            covered.update(owners)
+            cases_for_story = [c for c in cases if c["story"] == story]
+            primary = index(chapter.get("primary"), len(cases_for_story), loc + ".primary")
+            for field in ("exampleIntro", "problemTitle", "changeTitle", "findingId"):
+                if field in chapter:
+                    item[field] = _text(chapter[field], f"{loc}.{field}")
+            if "findingId" in item and item["findingId"] not in {f["id"] for f in review}:
+                raise ValueError(f"{loc}.findingId must refer to an existing review ID")
+            if "findingId" in item:
+                finding = next(f for f in review if f["id"] == item["findingId"])
+                if finding["stories"]:
+                    if story not in finding["stories"]:
+                        raise ValueError(f"{loc}.findingId does not belong to this story")
+                elif finding["ref"].split(":", 1)[0] not in owners:
+                    raise ValueError(f"{loc}.findingId must anchor to a selected PR")
+            if "findingComparison" in chapter:
+                if "findingId" not in item:
+                    raise ValueError(f"{loc}.findingComparison requires findingId")
+                rows = _array(chapter["findingComparison"], loc + ".findingComparison")
+                if not 2 <= len(rows) <= 4:
+                    raise ValueError(f"{loc}.findingComparison needs 2 to 4 rows")
+                item["findingComparison"] = []
+                for n, row in enumerate(rows):
+                    pos = f"{loc}.findingComparison[{n}]"
+                    shape(row, pos, "label detail")
+                    item["findingComparison"].append(_fields(row, pos, "label detail"))
+            for field in ("headers", "diagram"):
+                if field in chapter:
+                    item[field] = [_text(s, f"{loc}.{field}") for s in _array(chapter[field], f"{loc}.{field}", required=True)]
+            if "headers" in item and len(item["headers"]) != 3:
+                raise ValueError(f"{loc}.headers needs three labels")
+            if "timeline" in chapter:
+                timeline = _array(chapter["timeline"], loc + ".timeline")
+                if len(timeline) != 2:
+                    raise ValueError(f"{loc}.timeline needs two ranges")
+                item["timeline"] = []
+                for n, entry in enumerate(timeline):
+                    pos = f"{loc}.timeline[{n}]"
+                    shape(entry, pos, "label start end span")
+                    line = _fields(entry, pos, "label start end")
+                    span = entry.get("span")
+                    if type(span) is not int or not 1 <= span <= 36500:
+                        raise ValueError(f"{pos}.span must be an integer from 1 to 36500")
+                    item["timeline"].append(dict(line, span=span))
+            chapters.append(dict(item, story=story, primary=primary, steps=steps))
+        if seen_stories != set(range(len(stories))):
+            raise ValueError("journey.v2.reader.chapters must cover every story once")
+        if covered != keys:
+            raise ValueError("journey.v2.reader.chapters must cover every PR through selected steps")
+        result["reader"] = dict(relations=relations, chapters=chapters)
     if "assessment" in raw:
         audit = raw["assessment"]
         where = "journey.v2.assessment"

@@ -1510,13 +1510,21 @@ def guided(d: Path) -> dict:
         config = {
             "revisions": {p["key"]: p["base"] + ".." + p["tip"] for p in graph_prs},
             "checks": [{"story": 0, "step": last, "status": "unverified",
-                        "rule": "Boundary remains visible", "evidence": "No browser run recorded."}],
+                        "rule": "Boundary remains visible", "expected": "The boundary stays visible.",
+                        "method": "Browser", "evidence": "No browser run recorded.", "next": "Run browser check."},
+                       {"story": 0, "step": 0, "status": "passed", "rule": "Valid input works", "expected": "Valid input is accepted.",
+                        "method": "Unit test", "command": "npm test -- valid", "before": "No test", "after": "Passed", "evidence": "Valid input passed."},
+                       {"story": 0, "step": last, "status": "failed", "rule": "Retry is safe",
+                        "method": "Integration test", "command": "npm test -- retry", "before": "Single result", "after": "Duplicates", "evidence": "Retry produced duplicates.",
+                        "findingId": source_data["review"][0]["id"]}],
             "cases": [{"story": 0, "input": "Retry </script>", "before": "Absent",
                        "after": "Repeated", "steps": [last, last]}],
             "release": {"flag": "feature", "rules": [
                 {"story": 0, "step": last, "enabled": True, "absent": [graph_prs[0]["key"]],
                  "level": "block", "reason": "Required API is missing."}]},
         }
+        source_data["review"][0]["evidenceMethod"] = "Integration test"
+        source_data["review"][0]["evidenceDetail"] = "Retry produced duplicates."
         anchor = source_data["stories"][0]["steps"][last]
         config["assessment"] = {
             "revisions": config["revisions"], "scope": "Boundary </script>",
@@ -1538,6 +1546,61 @@ def guided(d: Path) -> dict:
             graph_path.write_text(json.dumps(graph_data), encoding="utf-8")
         assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
                  name, d / (name + ".html"), extra=("--mode", mode, "--scenarios", model))
+        if name in ("stack-v2", "peer-v2", "single-v2"):
+            reader_data = json.loads(json.dumps(source_data))
+            reader_cases = reader_data["journey"]["v2"]["cases"]
+            reader_cases.append(dict(reader_cases[0], input="A second example", before="Before retry", after="After retry"))
+            reader_data["journey"]["v2"]["reader"] = {
+                "relations": ([{"kind": "dependency", "from": "A", "to": "B", "reason": "The API consumes the shared item service."},
+                               {"kind": "dependency", "from": "B", "to": "C", "reason": "The client consumes the API route."},
+                               {"kind": "dependency", "from": "A", "to": "C", "reason": "The client imports the shared item contract."}]
+                              if name == "stack-v2" else []),
+                "chapters": [{"story": 0, "pr": "A" if name == "stack-v2" else "P",
+                              "context": "A customer is working with a catalog.",
+                              "problem": "The previous flow lacks a shared rule.",
+                              "change": "The server now applies the rule.",
+                              "exampleTitle": "A concrete example", "takeaway": "The result follows the shared rule.",
+                              "primary": 0, "steps": list(range(last + 1)),
+                              "findingId": source_data["review"][0]["id"]}],
+            }
+            reader_model = d / (name + "-reader.json")
+            reader_model.write_text(json.dumps(reader_data), encoding="utf-8")
+            assemble(graph_path, folder / "diffs.json", folder / "narrative.html",
+                     name + "-reader", d / (name + "-reader.html"),
+                     extra=("--mode", mode, "--scenarios", reader_model))
+            if name == "stack-v2":
+                # The same PRs as independent changes, each with its own local story.
+                independent = json.loads(json.dumps(reader_data))
+                v2 = independent["journey"]["v2"]
+                original = independent["stories"][0]
+                split = []
+                chapters = []
+                for idx, key in enumerate(("A", "B", "C")):
+                    story = dict(original)
+                    story["title"] = f"Read {key} independently"
+                    story["steps"] = [s for s in original["steps"] if s["ref"].startswith(key + ":")]
+                    story["tests"] = [t for t in original["tests"] if t.startswith(key + ":")]
+                    story.pop("examples", None)
+                    split.append(story)
+                    chapter = dict(v2["reader"]["chapters"][0], story=idx, pr=key, steps=list(range(len(story["steps"]))))
+                    if key != "C":
+                        chapter.pop("findingId", None)
+                    chapters.append(chapter)
+                independent["stories"] = split
+                independent["review"][0]["stories"] = [2]
+                v2["reader"] = {"relations": [], "chapters": chapters}
+                v2["cases"] = [dict(c, story=i, steps=[0]) for i in range(3) for c in v2["cases"]]
+                v2["checks"] = [dict(c, story=2, step=0) for c in v2["checks"]]
+                v2["release"]["rules"][0].update(story=2, step=0)
+                independent_model = d / "independent-reader.json"
+                independent_model.write_text(json.dumps(independent), encoding="utf-8")
+                independent_graph = json.loads(graph_path.read_text())
+                independent_graph["crossEdges"] = []
+                independent_graph_path = d / "independent-graph.json"
+                independent_graph_path.write_text(json.dumps(independent_graph), encoding="utf-8")
+                assemble(independent_graph_path, folder / "diffs.json", folder / "narrative.html",
+                         "Independent reader", d / "independent-reader.html",
+                         extra=("--mode", mode, "--scenarios", independent_model))
 
 
     return {"page": str(guided_page), "peer": str(d / "peer.html"), "singleSelf": str(self_page)}

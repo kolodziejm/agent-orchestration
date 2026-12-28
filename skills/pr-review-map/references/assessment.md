@@ -66,7 +66,7 @@ The example uses a single PR. Replace the sample ID with an existing review[].id
 }
 ```
 
-## Evidence
+## Checking behavior
 
 Prioritize failures and boundary cases. Reuse trusted recorded before/after results
 with source and limitations. Otherwise, when authorized, run a small reviewed probe on

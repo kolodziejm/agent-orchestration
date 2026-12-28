@@ -25,8 +25,8 @@ Object.assign(paths,{home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',r
 const $=s=>document.querySelector(s),data=JSON.parse($('#data').textContent),{prs=[],files=[],stories=[],findings=[]}=data
 const peer=data.mode==='review'?(data.peer||{}):(data.peer||null),singlePeer=Boolean(peer&&prs.length===1),fileMap=new Map(files.map(f=>[f.id,f])),e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),rich=v=>e(v).replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>')
 const key='review-map:journey:'+(data.mode||'self')+':'+(data.storageKey||prs.map(p=>p.sha||p.head||p.id).join('-'))
-const mapFields=['ratings','fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta']
-const state={ratings:Object.create(null),fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),staleNotes:[]}
+const mapFields=['ratings','fragments','read','decisions','notes','included','edits','manual','alt','walked','fileFingerprints','findingFingerprints','findingMeta','readerVerdicts','readerChapters','readerReviewed','readerHeads','readerCursor']
+const state={ratings:Object.create(null),fragments:Object.create(null),read:Object.create(null),decisions:Object.create(null),notes:Object.create(null),included:Object.create(null),edits:Object.create(null),manual:Object.create(null),alt:Object.create(null),walked:Object.create(null),fileFingerprints:Object.create(null),findingFingerprints:Object.create(null),findingMeta:Object.create(null),readerVerdicts:Object.create(null),readerChapters:Object.create(null),readerReviewed:Object.create(null),readerHeads:Object.create(null),readerCursor:Object.create(null),staleNotes:[]}
 let stateChanged=false
 function storedRead(k){try{return window.localStorage.getItem(k)}catch{}try{return window.parent!==window?window.parent.localStorage.getItem(k):null}catch{return null}}
 function storedWrite(k,v){try{window.localStorage.setItem(k,v);return true}catch{}try{if(window.parent!==window){window.parent.localStorage.setItem(k,v);return true}}catch{}return false}
@@ -63,6 +63,18 @@ for(const id of Object.keys(state.findingFingerprints||{}))if(!currentFindings[i
  delete state.notes[id];delete state.edits[id];delete state.decisions[id];delete state.included[id];delete state.alt[id];stateChanged=true
 }
 state.findingFingerprints=currentFindings;state.findingMeta=currentFindingMeta
+if(data.v2?.reader){
+ for(const p of prs){
+  const head=String(p.head||p.sha||'')
+  if(state.readerHeads[p.id]&&state.readerHeads[p.id]!==head)changedPRs.add(p.id)
+  state.readerHeads[p.id]=head
+ }
+ for(const id of changedPRs){
+  delete state.readerVerdicts[id]
+  for(const c of data.v2.reader.chapters||[])if(c.pr===id)delete state.readerChapters[c.story]
+  for(const f of findings)if(fileById.get(f.file)?.pr===id)delete state.readerReviewed[f.id]
+ }
+}
 changedPRs.forEach(id=>{delete state.walked[id]})
 if(changedPRs.size)stateChanged=true
 let timer
@@ -154,7 +166,7 @@ function storyView(i,p){
  if(selected.length)html+=exampleSet('story',selected)
  if(steps.length){
  if(steps.length>1)html+=section('How it works',badge(num(steps.length,'step')))+`<div class="flow">${steps.map((x,j)=>`<a href="#step-${j}" data-jump="step-${j}"><div class="between">${icon(/phone/i.test(x.label)?'phone':/test/i.test(x.file)?'check':'code')}<span>${e(prLabel(byPR.get(prOf(x))||{id:prOf(x)}))}</span></div><b>${e(x.label)}</b><small>${e(x.title)}</small></a>`).join(icon('arrow'))}</div>`
- html+=section('Code walkthrough')+'<div>'+steps.map((x,j)=>`<section class="step" id="step-${j}"><span class="num">${j+1}</span><div class="between"><h3>${e(x.title)}</h3>${singlePeer?'':tag(prOf(x))}</div><p>${rich(x.body)}</p>${snippet(x)}</section>`).join('')+'</div>'
+ html+=section('Code walkthrough')+'<div>'+steps.map((x,j)=>`<section class="step" id="step-${j}"><span class="num">${j+1}</span><div class="between"><h3>${e(x.title)}</h3>${singlePeer?'':tag(prOf(x))}</div><p>${rich(x.body)}</p>${data.v2?v2View.expectedFor(x,i):''}${snippet(x)}</section>`).join('')+'</div>'
  }
  if(tests.length)html+=section('Related tests')+fileRows(tests.map(id=>fileMap.get(id)))
  if(mine.length)html+=section(peer?'Suggested comments':'Findings',badge(mine.length))+mine.map(f=>issue(f)).join('')
@@ -186,6 +198,16 @@ function searchDialog(){
  searchResults('');$('#query').focus()
 }
 function render(keep=false){
+ if(data.v2?.reader&&place()[0]==='reader'){
+   const page=readerPage(location.hash.slice(1)),content=$('#content')
+   $('#side').hidden=$('#top').hidden=true
+   content.className='reader-host'
+   content.innerHTML=page.html
+   document.title=page.name+' · '+(data.title||'Pull request review')+' · Review map'
+   document.documentElement.classList.toggle('dark',!!state.dark)
+   if(!keep){setMenu(false);window.scrollTo(0,0);content.focus({preventScroll:true})}
+   return
+ }
  const [r,a,b]=place()
  const p=prs.find(x=>x.id===a),s=stories[Number(a)]
  let name=singlePeer?'PR overview':'Overview',route='overview',html
@@ -204,7 +226,8 @@ function render(keep=false){
  else if(r==='architecture'&&!singlePeer)set('Architecture',architecturePage())
  else if(r==='discussion'&&singlePeer)set('PR discussion',discussion())
  else if(r==='findings'&&findings[+a])set('Finding',intro('Review item','',link('findings',icon('back')+'All findings'))+'<br>'+issue(findings[+a]))
- else if(r==='findings')set(peer?'Suggested comments':'Findings',findingsPage())
+ else if(r==='findings')set(peer?'Suggested comments':'Findings',findingsPage()+(data.v2?v2View.unlinkedFailures():''))
+ else if(r==='checks'&&data.v2)set('Verification',v2View.verification())
  else if(r==='checks')set('Verification',intro('Verification','Recorded checks and their caveats for each pull request.')+prs.map(x=>`<div class="panel"><div class="flex">${tag(x.id)}<b>${e(prTitle(x))}</b><small class="mono">${e(String(x.sha||x.head||'').slice(0,8))}</small></div><p>${rich(checkText(x))}</p></div>`).join(''))
  else if(r==='summary')set(peer?'Your review':'Review summary',summaryPage())
  else html=journeyHome()
@@ -215,11 +238,11 @@ function render(keep=false){
  content.className = prototype ? 'prototype' + (prs.length > 1 || route === 'release' ? ' multi' : '') : ''
  $('#side').hidden = $('#top').hidden = prototype
  if(prototype){
-   content.innerHTML = v2View.frame(route,html)
+   content.innerHTML = (!!data.v2?.reader?'<div class="reader-return">'+readerLink('overview','Back to reader','plain')+'</div>':'')+v2View.frame(route,html)
    v2View.mounted()
  }else{
    journeySide(route,name)
-   content.innerHTML='<article>'+(data.v2?link('glance',icon('back')+'Back to Glance'):'')+html+'</article>'
+   content.innerHTML='<article>'+(!!data.v2?.reader?'<div class="reader-return">'+readerLink('overview','Back to reader','plain')+'</div>':'')+(data.v2?link('glance',icon('back')+'Back to Glance'):'')+html+'</article>'
  }
  if(keep){
  document.querySelectorAll('main details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]})
@@ -269,6 +292,6 @@ addEventListener('hashchange',()=>render())
 addEventListener('message',ev=>{if(ev.source===window.parent&&ev.data?.type==='review-map:theme'&&typeof ev.data.dark==='boolean'){state.dark=ev.data.dark;save();render(true)}})
 
 if(!location.hash){
- const first=data.v2?'#glance':prs.length===1&&data.mode!=='review'?'#pr/'+encodeURIComponent(prs[0].id):'#overview'
+ const first=data.v2?.reader?'#reader':data.v2?'#glance':prs.length===1&&data.mode!=='review'?'#pr/'+encodeURIComponent(prs[0].id):'#overview'
  try{history.replaceState(null,'',first)}catch{location.hash=first}
 }

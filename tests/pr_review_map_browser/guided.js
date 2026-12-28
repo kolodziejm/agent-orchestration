@@ -30,7 +30,7 @@ module.exports = {
         if (await B.ev("!!document.querySelector('#journey-frame')?.contentDocument?.querySelector('#content h1')")) return;
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
-      throw new Error('guided review iframe did not render');
+      throw new Error('guided review iframe did not render: '+JSON.stringify(B.errors));
     };
 
     await openPage(fileSmoke);
@@ -130,9 +130,27 @@ module.exports = {
       }
       await navigate('review');
       t.check(page + ' starts on the first risk-ranked hunk', await ev(`$F.querySelector('.v2-queue button').getAttribute('aria-pressed')==='true'`));
+      t.check(page + ' review has no global verification list', await ev(`!$F.querySelector('.expected-behaviors,.verification-evidence,.failed-cases')`));
       await navigate('understand');
       t.check(page + ' shows the correct diagram', await ev(`!!$F.querySelector('${count === 1 ? '.flow .box' : '.seq .shaft'}')`));
-      await ev(`(() => {const s=$F.querySelector('[data-v2-select="case"]');s.value='1';s.dispatchEvent(new $F.defaultView.Event('change',{bubbles:true}))})()`);
+      t.check(page + ' keeps verification out of the global walkthrough', await ev(`!$F.body.textContent.includes('Invariants & evidence')`));
+      await click(`[data-v2="step:${count === 1 ? 0 : 2}"]`);
+      t.check(page + ' shows the current expected behavior', await ev(`!!$F.querySelector('.expected-behaviors')&&$F.querySelector('.expected-behaviors').textContent.includes('The boundary stays visible.')`));
+      if (count > 1) t.check('expectations follow the selected step', await ev(`!$F.querySelector('.expected-behaviors').textContent.includes('Valid input is accepted.')`));
+      await ev(`$F.location.hash='#checks'`);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      t.check(page + ' separates verification results', await ev(`Array.from($F.querySelectorAll('.verification-evidence'),x=>x.textContent).join(' ').includes('Valid input passed.')&&Array.from($F.querySelectorAll('.verification-evidence'),x=>x.textContent).join(' ').includes('No browser run recorded.')`));
+      t.check(page + ' links the failed check to its specific finding', await ev(`!!$F.querySelector('.verification-pr a[href="#findings/0"]')`));
+      await ev(`Array.from($F.querySelectorAll('.verification-evidence')).find(x=>x.textContent.includes('No browser run recorded.')).querySelector('[data-v2^="trace:"]').click()`);
+      t.check(page + ' traces to the selected local step', await hashIs('#understand') && await ev(`!!$F.querySelector('.expected-behaviors')&&$F.querySelector('.expected-behaviors').textContent.includes('The boundary stays visible.')`));
+      await ev(`$F.location.hash='#checks'`);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await ev(`$F.querySelector('.verification-pr a[href="#findings/0"]').click()`);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      t.check(page + ' opens the linked failed evidence', await hashIs('#findings/0') && await ev(`!!$F.querySelector('.failed-cases')&&$F.querySelector('.failed-cases').textContent.includes('Retry produced duplicates.')&&$F.querySelector('.evidence-methods').textContent.includes('Integration test')`));
+      await ev(`$F.location.hash='#understand'`);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      await ev(`(() => {const s=$F.querySelector('[data-v2-select="case"]');s.value='1';s.dispatchEvent(new ($F.defaultView.Event)('change',{bubbles:true}))})()`);
       t.check(page + ' replays retry steps', await ev(`$F.querySelectorAll('[data-v2^="step:"]').length===2`));
       if (count > 1) {
         const comparison = () => ev(`(() => {
@@ -153,7 +171,7 @@ module.exports = {
         t.check('compares outcomes side by side on desktop', desktop.adjacent && desktop.fits, desktop);
       }
       await click('[data-v2^="mark:"]');
-      await ev(`(() => {const n=$F.querySelector('[data-manual]');n.value='Check retry safety';n.dispatchEvent(new $F.defaultView.Event('input',{bubbles:true}))})()`);
+      await ev(`(() => {const n=$F.querySelector('[data-manual]');n.value='Check retry safety';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}))})()`);
       await click('[data-v2^="open:"]');
       t.check(page + ' opens shared hunk', await hashIs('#review') && await ev(`!!$F.querySelector('[data-v2^="mark:"][aria-pressed=true]')`));
       await click('[data-v2="mode:0"]');
@@ -172,6 +190,51 @@ module.exports = {
       t.check(page + ' fits mobile', await ev(`$F.documentElement.scrollWidth <= $F.defaultView.innerWidth`));
     }
 
+    for (const [page, prCount] of [['single-v2-reader', 1], ['peer-v2-reader', 1], ['stack-v2-reader', 3], ['independent-reader', 3]]) {
+      await openPage(t.url(t.fixtures, 'guided', page + '.html'));
+      const go = async route => { await ev(`$F.location.hash=${JSON.stringify('#'+route)}`); return hashIs('#'+route); };
+      const click = async sel => { await ev(`$F.querySelector(${JSON.stringify(sel)}).click()`); await new Promise(r=>setTimeout(r,150)); };
+      t.check(page + ' defaults to the reader', await hashIs('#reader') && await ev(`!!$F.querySelector('.rm-reader .route')`));
+      t.check(page + ' exposes full report', await ev(`!!$F.querySelector('[data-full-report]')`));
+      if(page==='independent-reader') t.check('independent PRs have no forced links',await ev(`!!$F.querySelector('.rm-independent')&&!$F.querySelector('.rm-relation')`));
+      if(page==='stack-v2-reader') t.check('dependent PRs explain their links',await ev(`$F.querySelectorAll('.rm-relation').length===3`));
+      await go('reader/story/0');
+      t.check(page + ' orders context, problem, change and example', await ev(`(() => {
+        const nodes=['.context','.problem','.change','.sample'].map(s=>$F.querySelector(s));
+        return nodes.every(Boolean)&&nodes.slice(1).every((n,i)=>!!(nodes[i].compareDocumentPosition(n)&4));
+      })()`));
+      t.check(page + ' keeps other examples collapsed', await ev(`!!$F.querySelector('details.examples')&&!$F.querySelector('details.examples').open`));
+      await click('details.examples summary');
+      t.check(page + ' expands examples', await ev(`$F.querySelector('details.examples').open`));
+      await click('details.reader-implementation summary');
+      t.check(page + ' expands actual diff', await ev(`!!$F.querySelector('details.reader-implementation[open] .target')`));
+      await go('reader/review/0');
+      t.check(page + ' finding has evidence, recommendation and code', await ev(`!!$F.querySelector('.proof .reader-implementation')&&!!$F.querySelector('.recommend')&&!!$F.querySelector('.action')`));
+      if(page==='peer-v2-reader'){
+        await click('[data-reader-include]');
+        await ev(`(() => {const n=$F.querySelector('[data-reader-edit]');n.value='Check stock boundary';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true})()`);
+      }else{
+        await click('[data-reader-choice="accept"]');
+        await ev(`(() => {const n=$F.querySelector('[data-reader-note]');n.value='Check retry safety';n.dispatchEvent(new ($F.defaultView.Event)('input',{bubbles:true}));return true})()`);
+      }
+      await go('reader/decision');
+      t.check(page + ' has a verdict per PR and a draft', await ev(`new Set(Array.from($F.querySelectorAll('[data-reader-verdict]'),x=>x.dataset.pr)).size`)===prCount && await ev(`!!$F.querySelector('#reader-draft')&&!!$F.querySelector('[data-reader-copy]')&&!!$F.querySelector('[data-reader-download]')`));
+      await click('[data-reader-verdict="Approve"]');
+      t.check(page + ' exports local decisions and notes', await ev(`$F.querySelector('#reader-draft').value.includes('Approve')&&$F.querySelector('#reader-draft').value.includes(${JSON.stringify(page==='peer-v2-reader'?'Check stock boundary':'Check retry safety')})`));
+      await go('reader/review/0');
+      t.check(page + ' restores saved review', await ev(page==='peer-v2-reader'?`$F.querySelector('[data-reader-include]').checked&&$F.querySelector('[data-reader-edit]').value==='Check stock boundary'`:`$F.querySelector('[data-reader-choice="accept"]').getAttribute('aria-pressed')==='true'&&$F.querySelector('[data-reader-note]').value==='Check retry safety'`));
+      for(const legacy of ['review','findings','checks']) t.check(page + ' keeps '+legacy+' available', await go(legacy));
+    }
+    await B.open(t.url(t.fixtures, 'guided', 'single-v2-reader.html') + '#read/0');
+    let outerReader = false;
+    for (let i=0;i<60;i++) {
+      try {
+        outerReader = await B.ev("!!document.querySelector('#scenario-host:not([hidden])') && document.querySelector('#classic-report').hidden && !!document.querySelector('#journey-frame')?.contentDocument?.querySelector('.rm-reader .context-home')");
+      } catch (_) { /* iframe is still loading */ }
+      if (outerReader) break;
+      await new Promise(r=>setTimeout(r,50));
+    }
+    t.check('outer #read/0 opens guided Overview instead of classic report', outerReader);
     t.noErrors('guided and peer review have no uncaught browser errors');
   },
 };

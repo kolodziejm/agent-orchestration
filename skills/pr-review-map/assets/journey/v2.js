@@ -220,7 +220,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
   const audit = data.v2.assessment
   const independent = f => !stale && audit?.independent.findingIds.includes(f.id)
   function observations(c){
-    if(!c.command)return ''
+    if(!c.command&&!c.capture&&!c.before&&!c.after)return ''
     const record = c.capture
     const pair = ['Before','After'].map((label,i)=>{
       const sha = record && (i?record.tip:record.base)
@@ -230,7 +230,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
         <dd><pre>${e(i?c.after:c.before)}</pre>${image?`<img loading="lazy" alt="${label} screenshot" src="data:image/png;base64,${e(image)}">`:''}</dd></div>`
     }).join('')
     return `<details class="observations"><summary>${stale?'Historical results':record?e(record.kind)+' · Before and after':'Before and after'}</summary>
-      <pre>${e(c.command)}</pre><dl class="observed">${pair}</dl></details>`
+      ${c.command?`<pre>${e(c.command)}</pre>`:''}<dl class="observed">${pair}</dl></details>`
   }
   function assessmentPanel(){
     if(!audit)return ''
@@ -243,23 +243,73 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
       <p><b>Simpler option</b> ${e(x.alternative)}</p><p><b>Trade-off</b> ${e(x.tradeoff)}</p>
       ${fileButton(x.ref,idLabel(x.ref.split(':')[0])+' · View code '+arrow,x.line,x.side)}</article>`).join('')
     const issues = findings.filter(independent).map(f=>`<article>${link('findings/'+findings.indexOf(f),idLabel(prOf(f))+' · '+e(f.title))}<p>${e(f.body)}</p></article>`).join('')
-    const results = [...checks].sort((a,b)=>Number(b.status==='failed')-Number(a.status==='failed')).map(c=>
-      `<article><div class="between"><h3>${e(c.rule)}</h3>${badgeFor(c.status)}</div><p>${e(c.evidence)}</p>${observations(c)}
-        ${button('trace:'+c.story+':'+c.step,'Trace evidence '+arrow,'link')}</article>`).join('')
     return `<section class="section panel audit"><h2>Engineering review</h2>
       <details>${summary('Complexity audit',num(complexity.length,'decision'))}<p>${e(scope)}</p>${decisions}</details>
-      <details>${summary('Evidence',`${count('failed')} failed · ${count('passed')} passed · ${count('unverified')} unverified`)}${results}</details>
+      <details>${summary('Evidence',`${count('failed')} failed · ${count('passed')} passed · ${count('unverified')} unverified`)}${link('checks','Verification by PR '+arrow)} · ${link('findings','Failed cases '+arrow)}</details>
       <details>${summary('Independent review',review.status+(review.status==='unavailable'?'':' · '+num(review.findingIds.length,'finding')))}
         <p>${review.reviewer?`<b>${e(review.reviewer)}</b> · `:''}${e(review.coverage)}</p>${issues}</details></section>`
   }
-  function rules(){
-    return `<section class="section"><div class="between"><h2>Invariants & evidence</h2>${go('checks','Verification by PR '+arrow)}</div>
-      <div class="stack">${checks.map(c=>{
-        const anchor=evidence(c)
-        return `<article class="panel test"><div class="between"><h3>${e(c.rule)}</h3>${badgeFor(statusOf(c))}</div><p>${rich(c.evidence)}</p>
-          ${observations(c)}
-          ${button('trace:'+c.story+':'+c.step,ic('test')+'Trace evidence','link')}${fileButton(anchor.file,'View code '+arrow,anchor.line,anchor.side)}</article>`
-      }).join('')}</div></section>`
+  const findingFor = c => findings.find(f=>f.id===c.findingId)
+  const checkPR = c => prOf(evidence(c))
+  const checkMethod = c => c.method || 'Method unknown'
+  function expectedFor(anchor, storyIndex=story){
+    const related=checks.filter(c=>c.story===storyIndex && evidence(c)===anchor)
+    if(!related.length)return ''
+    return `<section class="expected-behaviors"><h4>Expected behavior</h4>
+      <ul>${related.map(c=>`<li>${rich(c.expected||c.rule)}</li>`).join('')}</ul></section>`
+  }
+  const sameText=(a,b)=>String(a||'').trim().toLowerCase().replace(/\s+/g,' ')===String(b||'').trim().toLowerCase().replace(/\s+/g,' ')
+  function checkCard(c, options={}){
+    const anchor=evidence(c), f=findingFor(c), failed=c.status==='failed'
+    const method=c.method||f?.evidenceMethod
+    return `<article class="verification-evidence panel test">
+      <div class="between check-heading"><h3>${failed?'Expected · '+rich(c.expected||c.rule):rich(c.rule)}</h3>${badgeFor(statusOf(c))}</div>
+      ${!options.compact?`<p class="muted"><b>Method</b> · ${e(method||'Method unknown')}</p>`:''}
+      <p><b>Scope</b> · ${link('story/'+c.story,e(stories[c.story].short||stories[c.story].title))} · ${e(anchor.label)}</p>
+      ${c.evidence?`<p>${rich(c.evidence)}</p>`:''}
+      ${options.compact&&c.method&&!sameText(c.method,options.method)
+        ?`<p><b>Check method</b> · ${e(c.method)}</p>`:''}
+      ${c.next?`<p><b>Next check</b> · ${rich(c.next)}</p>`:c.status==='unverified'?`<p><b>Next check</b> · Verify ${rich(c.expected||c.rule)}.</p>`:''}
+      ${observations(c)}
+      <div class="actions">${button('trace:'+c.story+':'+c.step,'Trace evidence '+arrow,'link')}
+      ${fileButton(anchor.file,'View code '+arrow,anchor.line,anchor.side)}
+      ${f&&!options.noFinding?link('findings/'+findings.indexOf(f),'Related finding '+arrow):''}</div></article>`
+  }
+  function verification(){
+    return intro('Verification by PR','Recorded evidence and remaining checks, scoped to the pull request containing the traced step.')+
+      prs.map(p=>{
+        const list=checks.filter(c=>checkPR(c)===p.id)
+        const failed=list.filter(c=>c.status==='failed')
+        const count=status=>list.filter(c=>statusOf(c)===status).length
+        const failureLinks=failed.map(c=>{
+          const f=findingFor(c)
+          return `<li>${link(f?'findings/'+findings.indexOf(f):'findings',e(c.expected||c.rule)+' '+arrow)} ${f?'':'<span class="muted">· No linked finding</span>'}</li>`
+        }).join('')
+        const tests=p.intent?.tests||[]
+        return `<section class="section verification-pr"><h2>${link('pr/'+p.id,shortName(p))} · ${e(p.short)}</h2>
+          ${list.length? `<p class="muted">${stale?count('outdated')+' outdated':count('passed')+' passed · '+count('unverified')+' unverified · '+count('failed')+' failed'}</p>
+          ${failed.length?`<div class="failed-cases"><h3>Failed checks</h3><ul>${failureLinks}</ul></div>`:''}
+          <div class="stack">${list.filter(c=>c.status!=='failed').map(c=>checkCard(c)).join('')}</div>`:'<p>No scoped checks recorded for this pull request.</p>'}
+          <details class="recorded-verification"><summary>Recorded verification and tests</summary>
+            <p>${rich(checkText(p))}</p>
+            ${tests.length?`<ul>${tests.map(id=>`<li>${fileButton(id,e(fileMap.get(id)?.path||id))}</li>`).join('')}</ul>`:''}
+          </details>
+        </section>`
+      }).join('')
+  }
+  function findingEvidence(f){
+    const related=checks.filter(c=>c.findingId===f.id && c.status==='failed')
+    if(f.kind!=='Risk'&&!f.evidenceMethod&&!f.evidenceDetail&&!related.length)return ''
+    const distinctDetail=f.evidenceDetail&&!related.some(c=>sameText(c.evidence,f.evidenceDetail))
+    const method=f.evidenceMethod||related.find(c=>c.method)?.method||'Unknown'
+    return `<div class="evidence-methods"><b>Evidence method</b> · ${e(method)}
+      ${distinctDetail?(related.length?`<details><summary>Additional evidence context</summary><p>${rich(f.evidenceDetail)}</p></details>`:`<p>${rich(f.evidenceDetail)}</p>`):''}</div>`+
+      (related.length?`<section class="failed-cases"><h4>Failed cases</h4>${related.map(c=>checkCard(c,{noFinding:true,compact:true,method})).join('')}</section>`:'')
+  }
+  function unlinkedFailures(){
+    const list=checks.filter(c=>c.status==='failed'&&!findingFor(c))
+    return list.length?`<section class="section failed-cases"><h2>Other failed checks</h2>
+      <p>These failures have no linked finding.</p><div class="stack">${list.map(c=>checkCard(c,{noFinding:true})).join('')}</div></section>`:''
   }
   function swimlane(steps){
     // Lanes describe the order of the traced changes, not inferred runtime calls.
@@ -278,7 +328,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
   function understand(){
     const s=stories[story], steps=sequence(), curr=steps[stepIndex]
     if(single)return heading(s.title,s.summary)+`<div class="controls">${storyControl()}${inputControl()}${options('step','Step',steps.map(x=>x.label),stepIndex)}</div>`+
-      flow(true)+`<div class="summary">${steps.map((st,i)=>button('step:'+i,e(st.label),'choice'+(i===stepIndex?' active':''),i===stepIndex)).join('')}</div>`+detail(curr)+rules()
+      flow(true)+`<div class="summary">${steps.map((st,i)=>button('step:'+i,e(st.label),'choice'+(i===stepIndex?' active':''),i===stepIndex)).join('')}</div>`+detail(curr)
     const flags=stories.map((s,i)=>{
       const list=checks.filter(c=>c.story===i).map(statusOf)
       const ok=list.length&&list.every(v=>v==='passed')
@@ -294,7 +344,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
         </dl>
         <div class="between">${link('story/'+story,'Detailed walkthrough')}<small class="muted">Illustrative path</small></div></div>
         ${swimlane(steps)}<div class="between foot">${button('prevstep','← Back','link')}<span>${stepIndex+1} / ${steps.length}</span>${button('nextstep','Next '+arrow,'link')}</div>
-        </section>${detail(curr)}</div>`+rules()
+        </section>${detail(curr)}</div>`
   }
 
   function detail(anchor){
@@ -313,6 +363,7 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
     const marked=read(part)
     return `<article class="panel sticky v2-detail" id="v2-detail">
       ${trace?`<div class="hint"><b>Step ${stepIndex+1}</b> · ${rich(anchor.body)}</div>`:''}
+      ${trace?expectedFor(anchor):''}
       <div class="filehead"><div class="between"><code>${shortName(p)} · ${e(file.path)}</code><span class="mark muted">${dot(part.risk)}${riskName(part.risk)}</span></div>
         <h3>${rich(anchor.title||related[0]?.title||file.role||file.path.split('/').pop())}</h3>
         <div class="between">${fileButton(file.id,'Full diff '+arrow,anchor.line,anchor.side)}
@@ -480,5 +531,5 @@ shapes.map='M3 4h6v5H3zM15 4h6v5h-6zM9 16h6v5H9zM6 9v3h12V9M12 12v4'
     if(['step','pick','next','trace','inspect','nextstep','prevstep','unread'].includes(action))$('#v2-detail')?.scrollIntoView({block:'nearest'})
   })
   const views = {glance, understand, review, release:rollout}
-  return {routes,title,frame,mounted,markFile,exportLines,page:r=>views[r]()+(r==='glance'?assessmentPanel():'')}
+  return {routes,title,frame,mounted,markFile,exportLines,verification,findingEvidence,unlinkedFailures,expectedFor,page:r=>views[r]()+(r==='glance'?assessmentPanel():'')}
 })()

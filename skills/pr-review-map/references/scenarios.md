@@ -34,12 +34,12 @@ Do not author node IDs or indices by hand.
 
 ### Intent and architecture
 
-In `journey.prs` give every graph PR key exactly one entry, in the order you recommend
-reading them. Start from the change that makes the others understandable. Use `group`
-to name the shared outcome of related PRs. Keep each group together. On its first
-entry include a short `groupDescription` explaining why those PRs belong together. Write `overview`
-as the combined effect and why it matters. The graph supplies PR labels, files and
-verified edges. Reading order or a shared scenario alone never establishes a dependency.
+In `journey.prs` give every graph PR key exactly one entry, in a useful reading order.
+Use `group` for a shared outcome when PRs are related, and a separate group for
+independent changes. A group's first entry may include `groupDescription` explaining
+the relationship. Describe each outcome and any real relationship in `overview`.
+The graph supplies PR labels, files and verified edges. Reading order or a shared
+scenario alone never establishes a dependency.
 
 Example value for `journey.prs.A` in a change to a checkout form (adapt every field
 to the actual diff, including paths and changed lines):
@@ -79,7 +79,7 @@ to the actual diff, including paths and changed lines):
   Examples explain the change and never count as tests or go into exported tasks or comments.
 - For each story, optionally set `short`, `group`, and `examples` such as `[["A", 0]]`
   to reuse PR examples by key and zero-based position. Membership comes from linked code
-  and tests. Keep each walkthrough in causal order even when it crosses PRs.
+  and tests. Cross a PR boundary only when the code supports that walkthrough.
 
 ### Reviewing a colleague's PR
 
@@ -177,6 +177,8 @@ do not repeat the same finding as both a risk and a decision.
     {"title": "Retries exhausted", "input": "A renewal fails on 2 May. The last retry fails on 9 May and the subscription stays `past_due`.", "result": "On 10 May the customer could still edit projects.", "takeaway": "Check the final retry setting and verify access after the cancellation event."}
   ],
   "type": "Technical",
+  "evidenceMethod": "Code inspection",
+  "evidenceDetail": "Access checks accept past_due; the live Stripe retry configuration was not inspected.",
   "when": "Before rollout",
   "recommendation": "Check that Stripe cancels the subscription after the final failed attempt.",
   "why": "The application grants full access while the subscription is `past_due`.",
@@ -217,6 +219,10 @@ action.
 list of zero-based story indices this finding concerns; it may be empty for a cross-cutting
 finding. The builder resolves the reference and checks the line. Re-check these links
 and stable IDs on refresh.
+
+For each risk, describe the evidence method and its limits with optional
+`evidenceMethod` and `evidenceDetail`. Distinguish a code inference from a
+reproduction or a recorded test. Never present an inferred outcome as observed.
 
 ### Verification
 
@@ -278,9 +284,12 @@ flagged for attention never raise severity on their own.
     {"story": 0, "step": 0, "rule": "Reject orders above stock",
      "status": "passed", "command": "npm test -- stock-limit",
      "before": "Expected rejection, received success",
-     "after": "1 passed", "evidence": "Same regression test on both snapshots."},
+     "after": "1 passed", "evidence": "Same regression test on both snapshots.",
+     "method": "Regression test", "expected": "Reject orders above stock"},
     {"story": 0, "step": 1, "rule": "Cart preserves the requested quantity",
-     "status": "unverified", "evidence": "No browser run. Check the cart after a 409."}
+     "status": "unverified", "evidence": "No browser run.", "method": "Browser test pending",
+     "expected": "The requested quantity remains editable after rejection.",
+     "next": "Open the cart and submit an excessive quantity. Confirm the quantity remains editable after a 409."}
   ],
   "cases": [
     {"story": 0, "input": "4 mugs, 3 available", "before": "Accepted",
@@ -304,18 +313,26 @@ flagged for attention never raise severity on their own.
   marks the model outdated and suppresses release verdicts. For one PR use just
   its key and omit irrelevant deployment options. Indices are zero-based in the
   original stories and their steps. No raw HTML, scripts or executable expressions.
-- At least one check is required. State the invariant and tie it to the most
-  relevant changed step. For `passed` or `failed` include the command and observed
+- At least one check is required. State the expected behavior at the most
+  relevant scenario step using `rule`. For new reports include `expected` in
+  plain English and `method` describing how it was checked or inspected. Keep
+  the rule short and use `expected` to explain the observable outcome without
+  repeating the scenario. For `passed` or `failed` include the command and observed
   outputs for both revisions, with secrets removed. Status describes the new
-  behavior against the invariant. Without a comparable pair use `unverified`,
+  behavior against the expectation. Without a comparable pair use `unverified`,
   omit command/before/after, and describe evidence and gaps. Record actual
   one-sided checks under verification. A capture can explicitly measure that
   a baseline feature is absent. Show that limit alongside the new assertion.
+  For every unverified check include `next` with the concrete action and
+  expected result to verify. For a failed check set `findingId` to the
+  corresponding review ID. Give that finding a concrete example of the input
+  and observed failure, and a supported recommendation or an explicit evidence
+  gap. Link to it instead of repeating the explanation.
   The page never runs these commands.
 - Cases are optional, finite input choices. List step indices in execution order.
   A retry can repeat an index. Encode outcomes supported by the code. An
   illustrative case is not a recorded test. Use separate stories for distinct
-  flows. Include steps from every affected PR, even across repositories.
+  flows. Include steps from another PR only when it participates in the flow.
 - Release is optional. Its nonempty rules combine all conditions with AND.
   `present` and `absent` list distinct disjoint graph keys. `enabled` is a boolean
   for the one named flag, omitted for unconditional flag state. At least one
