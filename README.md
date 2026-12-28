@@ -150,7 +150,7 @@ from this checkout.
 ```sh
 python3 skills/pr-review-map/scripts/map.py install
 python3 skills/pr-review-map/scripts/map.py doctor
-python3 skills/pr-review-map/scripts/map.py root
+python3 skills/pr-review-map/scripts/map.py open
 ```
 
 The first command downloads the pinned public revision into a shared per-user
@@ -161,11 +161,17 @@ harnesses on that machine use the same release. The app can also run separately
 from a checkout via `bin/pr-review-map`.
 
 Use the same skill revision on work and personal machines to get the same
-viewer. Reports embed code changes. Keep each project's reports and captures
-within its approved environment. Review drafts stay in the local browser.
+viewer. Opening a review starts or reuses the local server. On each computer,
+the app keeps review inputs, progress and drafts in a separate SQLite library
+under `${XDG_DATA_HOME:-~/.local/share}/pr-review-map/library`. The library
+is shared by the user's harnesses and stays on that computer. Set
+`PR_REVIEW_MAP_HOME` to a private absolute directory for a separate library.
+Export HTML on demand for an offline copy containing the reviewed code and
+evidence. Local notes, comments and progress stay in the library.
 When updating the app, pin the released commit and matching version in
 `skills/pr-review-map/scripts/map.py`, run the checks, then reinstall the skill
-and pinned app. Existing reports retain their embedded viewer.
+and pinned app. Application updates leave the SQLite library in place.
+Existing standalone HTML reports retain their embedded viewer and browser drafts.
 
 ## Installation
 

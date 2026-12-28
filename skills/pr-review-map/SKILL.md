@@ -1,17 +1,17 @@
 ---
 name: pr-review-map
 description: >-
-  Build or refresh an interactive HTML review map for one PR, a branch, or a stack across
+  Open, create or refresh a local interactive review map for one PR, a branch, or a stack across
   repositories. Use when someone wants a review map, review report, dependency graph,
   guidance on reading a diff, or help understanding a change and its risks. Offer it
   after completing a change across multiple pull requests.
 metadata:
-  compatibility: Requires Python 3.11+, Git, Node for validation and access to the reviewed repositories. The shared viewer and generator are versioned separately.
+  compatibility: Requires Python 3.11+ with SQLite, Git, loopback access and access to the reviewed repositories. Node is used for HTML validation.
 ---
 
 # PR review map
 
-Use the [standalone generator and reader](https://github.com/kolodziejm/pr-review-map)
+Use the [local review app](https://github.com/kolodziejm/pr-review-map)
 pinned by this skill. The agent supplies the analysis. Keep the review and its
 source data in the user's environment.
 
@@ -35,6 +35,17 @@ version or recreate a substitute viewer.
 
 Read `$MAP/GUIDE.md` before generating or refreshing a report. Resolve its references
 and scripts relative to `$MAP`. Use `python3 "$LAUNCHER" doctor` to check prerequisites.
+For every `pr-review-map` command in the guide, use `python3 "$LAUNCHER"` so all
+harnesses use the pinned application.
+
+## Open or resume
+
+For an existing review use `python3 "$LAUNCHER" list --json` to find its ID,
+then `python3 "$LAUNCHER" open ID --no-open`. To browse the library, omit the ID.
+Return the printed loopback URL as a clickable link. The app starts the server
+automatically and reuses it across harnesses. Leave it running for the user.
+Omit `--no-open` when asked to launch the default browser. After a restart, run
+the same open command to obtain a working link.
 
 ## Review workflow
 
@@ -50,7 +61,23 @@ and scripts relative to `$MAP`. Use `python3 "$LAUNCHER" doctor` to check prereq
   Preserve local suggestions, alternatives and private review state. Selecting
   Question or Suggested fix adds one editable item to My review. Copying a
   review or a verification prompt never authorizes publishing or running it.
-- Assemble and validate the HTML using the app. Return a working link and name
-  any gaps. Keep reports, captures and scratch files out of the app installation
-  and public repositories. Never post comments without explicit authorization,
-  a reviewed dry run and a fresh head check as described in the guide.
+- Prepare raw inputs in a private scratch directory outside public repositories
+  and the app installation. Use `graphs.json`, `diffs.json`, `narrative.html`
+  and the guided `scenarios.json`. Include context and evidence as described in
+  the guide. Import the directory with the correct mode, for example
+
+  ```sh
+  python3 "$LAUNCHER" open "$SCRATCH" --mode self --no-open
+  ```
+
+- Check the import succeeded and return the printed review URL with any gaps.
+  The local SQLite database stores inputs, comments, notes, decisions and
+  progress on this computer. Identical inputs resume the same review. For a new
+  head, refresh the sources and import again. Changed inputs produce a separate
+  snapshot so earlier decisions remain available on the original review.
+- Export a standalone HTML file only when requested. Use the review's **Export
+  HTML** action or `python3 "$LAUNCHER" export ID --out "$OUT"` followed by
+  `python3 "$LAUNCHER" validate "$OUT"`. This copy includes code and evidence
+  and excludes local drafts. For selected comments use **My review**.
+  Never post comments without explicit authorization, a reviewed dry run
+  and a fresh head check as described in the guide.

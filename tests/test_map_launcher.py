@@ -1,6 +1,7 @@
 """Exercise the launcher against disposable local Git repositories only."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import unittest
 
 
 LAUNCHER = Path(__file__).resolve().parents[1] / "skills/pr-review-map/scripts/map.py"
+VERSION = re.search(r'^VERSION = "([^"]+)"$', LAUNCHER.read_text(), re.MULTILINE)[1]
 
 
 @unittest.skipUnless(shutil.which("git"), "Git is required")
@@ -22,7 +24,7 @@ class MapLauncherTests(unittest.TestCase):
         self.source.mkdir()
         (self.source / "bin").mkdir()
         (self.source / ".gitignore").write_text("__pycache__/\n*.pyc\n.DS_Store\n", encoding="utf-8")
-        (self.source / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+        (self.source / "VERSION").write_text(VERSION + "\n", encoding="utf-8")
         (self.source / "bin/pr-review-map").write_text(
             "import json, os, sys\n"
             "print(json.dumps([os.getcwd(), sys.argv[1:]], ensure_ascii=False))\n"
@@ -48,7 +50,6 @@ class MapLauncherTests(unittest.TestCase):
 
     def pin(self, sha):
         content = LAUNCHER.read_text(encoding="utf-8")
-        import re
         content, count = re.subn(r'^REVISION = "[0-9a-f]{40}"$', f'REVISION = "{sha}"',
                                  content, count=1, flags=re.MULTILINE)
         self.assertEqual(count, 1)
@@ -87,7 +88,7 @@ class MapLauncherTests(unittest.TestCase):
         self.assertEqual(list(self.release.parent.iterdir()), [])
 
     def test_wrong_version_and_missing_entrypoint_are_not_published(self):
-        (self.source / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+        (self.source / "VERSION").write_text("wrong-version\n", encoding="utf-8")
         self.run_git("add", ".")
         self.run_git("-c", "user.name=Test", "-c", "user.email=test@example.com",
                      "commit", "-qm", "wrong version")
@@ -95,7 +96,7 @@ class MapLauncherTests(unittest.TestCase):
         result = self.run_map("install", "--source", self.source)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("VERSION", result.stderr)
-        (self.source / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+        (self.source / "VERSION").write_text(VERSION + "\n", encoding="utf-8")
         (self.source / "bin/pr-review-map").unlink()
         self.run_git("add", "-A")
         self.run_git("-c", "user.name=Test", "-c", "user.email=test@example.com",
