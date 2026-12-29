@@ -9,14 +9,22 @@
 - Implement with `worker`: the default implementer for everything not listed under `worker-complex`, including large changes. If the approach is not settled, settle it first and put it in the brief: do it yourself for a small one; use `planner` only for a decision big enough to deserve its own document, and then point the implementer at that document, not at a summary.
 - Use `worker-complex` only for auth and security, bugs with an unknown root cause, merges that must keep both sides' intent, and algorithms, concurrency, or state machines. Size, file count, and brief length are not reasons.
 - In a series of similar changes, only the first, which sets the pattern, may go to `worker-complex`, and only if it meets the criteria above. Send the rest to `worker` and name the first as the reference.
-- Use `explorer` to search and read code, and `debugger` to find a root cause when no fix is wanted.
+- Use `explorer` for read-only questions and `debugger` to find a root cause when no fix is wanted. Do not split an implementation scope into separate investigation, implementation, and test assignments.
+- Give each implementer one assignment per scope that combines scope-specific investigation, implementation, and targeted tests. Reuse the original implementer session for follow-up fixes, targeted tests, and rechecks in that scope instead of starting a new agent.
+- Collect and deduplicate findings from checks, tests, and reviews before assigning fixes. Send each fix batch to one implementer session, and keep concurrent batches on disjoint files and scopes within the harness's concurrency limits; queue conflicting batches until their dependencies clear.
 - Full gates are the project's complete documented checks: the full test suite, lint, typecheck, and build. An implementer runs only targeted checks (the affected tests, the package typecheck), so its brief names them and says that the full gates are `validator`'s.
-- Run `validator` for the full gates once per round, on a deliverable (a PR, or a batch that lands together), whoever made the change. Its brief names the full gates when they are known.
-- When `validator` reports a failure, continue the same implementer with the report. If the harness cannot continue it, start a new run of the same role with the original brief, the current diff, and the report; it counts as the next round.
+- Run `validator` for the full gates once per stable delivery (a PR, or a batch that lands together), after all writers stop and review fixes settle, whoever made the change. Its brief names the full gates when they are known. Do not run full gates while writers are active or after each individual fix.
+- When `validator` reports a failure, return the fixes in disjoint batches to the original implementers. Continue the same implementer with the report. If the harness cannot continue it, start a new run of the same role with the original brief, the current diff, and the report; it counts as the next round. Revalidate once after all fix writers stop, on the new stable candidate.
 - The first implementation and its validation are round 1; a fix and its re-validation are round 2. If `validator` still reports a failure in round 2, stop and ask the user. Never switch the implementer to another role without asking.
 - The user controls which models run. By default, start subagents through the harness's native subagent tool, so each user-defined agent runs with the model and effort set in its definition, even when a host app's instructions recommend its own tools. Do not override an agent's model or effort.
 - A host app such as T3 Code can run subagents on other harnesses and providers. Use its tools when the user turns on a preset with the `save-subscription` skill, or asks for another provider or model, a separate thread, or a child task in its own worktree.
 - Ask each subagent for a short result: what it found or did, check results, and file paths with line numbers. No code dumps or logs.
+
+## Review
+
+- For implementation plus review, after edits and targeted tests settle, run the initial independent review once per deliverable on the pinned raw diff, before full gates. If fixes are authorized, batch them, recheck only the changed behavior, regressions, and affected claims, then run full gates once on the stable delivery; revalidate after validation repairs.
+- Reuse the original reviewer session for targeted rechecks when possible. Do not restart the full review after fixes; run a new full review only when the user explicitly asks.
+- Review is read-only and never authorizes fixes. In authorized implementation work, genuine blocking failures are fixed and rechecked within the existing retry and escalation rules; otherwise report them as blockers; release and merge rules are unchanged.
 
 ## Specs
 

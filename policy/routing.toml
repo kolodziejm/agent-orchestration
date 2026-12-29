@@ -1,19 +1,19 @@
 version = 1
 
 [roles.worker]
-description = "Implements code, test, configuration, or documentation changes once the approach is settled by a plan, an existing pattern, or an explicit list. The default implementer for everything not assigned to worker-complex, including large changes."
+description = "Implements and tests code, test, configuration, or documentation changes once the approach is settled by a plan, an existing pattern, or an explicit list, combining the scope's investigation, implementation, and targeted tests in one session and reusing that session for fixes. The default implementer for everything not assigned to worker-complex, including large changes."
 mode = "subagent"
 edit = "allow"
 bash = "allow"
 
 [roles.worker-complex]
-description = "Implements changes whose approach needs hard reasoning: auth and security, bugs with an unknown root cause, merges that must keep both sides' intent, algorithms, concurrency, or state machines. Not for following an established pattern, however large, and not for open design: settle that first."
+description = "Implements and tests changes whose approach needs hard reasoning: auth and security, bugs with an unknown root cause, merges that must keep both sides' intent, algorithms, concurrency, or state machines, combining the scope's investigation, implementation, and targeted tests in one session and reusing that session for fixes. Not for following an established pattern, however large, and not for open design: settle that first."
 mode = "subagent"
 edit = "allow"
 bash = "allow"
 
 [roles.validator]
-description = "Runs the full gates (the complete tests, lint, typecheck, and build, and browser or device checks) once a deliverable is implemented and reports the results without changing files. Use to verify a change independently of its author."
+description = "Runs the full gates (the complete tests, lint, typecheck, and build, and browser or device checks) once per stable delivery after all writers stop and reports the results without changing files. Use to verify a stable change independently of its author; existing repair and revalidation rules apply."
 mode = "subagent"
 edit = "deny"
 bash = "ask"
@@ -25,7 +25,7 @@ edit = "deny"
 bash = "ask"
 
 [roles.explorer]
-description = "Searches and reads the repository to answer questions about how the code works without changing files. Use for code search, tracing execution paths, and gathering evidence."
+description = "Searches and reads the repository to answer questions about how the code works without changing files. Use for read-only code search, tracing execution paths, and evidence when only an answer is wanted; implementation assignments include their own scope investigation."
 mode = "subagent"
 edit = "deny"
 bash = "ask"
@@ -43,7 +43,7 @@ edit = "deny"
 bash = "deny"
 
 [roles.reviewer]
-description = "Reviews a proposed or completed change for correctness, security, regressions, and design without changing files. Use for an independent opinion on a diff or a plan."
+description = "Reviews a proposed or completed change for correctness, security, regressions, and design without changing files. Use once per deliverable for independent review when applicable; later review is limited to changed behavior, regressions, and affected claims unless the user explicitly asks for a new full review."
 mode = "subagent"
 edit = "deny"
 bash = "ask"

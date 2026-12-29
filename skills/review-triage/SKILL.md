@@ -123,8 +123,10 @@ comments(first:50){nodes{databaseId author{login} body path line
 pullRequestReview{databaseId body}}}}}}}}'
 ```
 
-Review the new head commit as in steps 1–4, then match each earlier finding to
-the new results by file and defect, not by line number:
+A first review still follows the full workflow. For a follow-up push, check only
+changed behavior, regressions, affected and new findings unless the user
+explicitly requests a new full review. Match each earlier finding to the new
+results by file and defect, not by line number:
 
 - **Fixed:** the defect no longer reproduces. Reply in the thread
   "Fixed in `<short sha>`." and resolve it with the `resolveReviewThread`

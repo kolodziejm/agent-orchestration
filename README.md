@@ -45,9 +45,12 @@ next to the profile's `opencode.json` in
 `t3.json`. The OpenCode installer registers the policy in an existing profile's
 `opencode.json`. For a custom target, convert that installed config as above.
 The orchestrator defaults to DeepSeek, with up to six independent workers and
-one complex worker per parent session. Escalate the same defect after two
-DeepSeek attempts for one Astra repair. These are instructions, not scheduler
-limits. The shared policy, permissions and model assignments stay unchanged.
+one complex worker per parent session. Assignments combine each scope's
+investigation, implementation and targeted tests. Independent review runs once
+per deliverable on the pinned raw diff before full gates; targeted rechecks
+follow fixes, and full gates run once per stable delivery. Escalate the same
+defect after two DeepSeek attempts for one Astra repair. These are instructions,
+not scheduler limits. Routing, permissions and model assignments stay unchanged.
 
 The local override targets oMLX at `http://127.0.0.1:8000/v1`. Store the key
 in `~/.local/state/agent-orchestration/omlx-key` with mode 0600. The generator
@@ -172,9 +175,16 @@ For a new guided review, the agent checks each candidate before import and
 records the outcome. To revisit an existing map, ask the agent to recheck the
 findings and give it the local review URL or ID. The agent can prepare inputs
 with `recheck ID --out NEW_DIRECTORY`, run the checks, and import the directory
-with `open NEW_DIRECTORY --require-verification --no-open`. Opening a review
-by ID simply resumes it. Private notes and selected comments stay in the
-original review.
+with `open NEW_DIRECTORY --require-verification --no-open`. Combined
+implementation and review jobs run the initial independent review on the pinned
+raw diff before full gates, recheck only fixes, then full gates once on the
+stable delivery and generate the final graph, diffs and map once after stable
+validation with actual gate status; standalone maps stay read-only. Rechecks
+cover every prior ID including exclusions, and reused evidence must be verified
+on current pins and recorded in the existing method and evidence fields. Partial
+rechecks refresh the requested scope; full rechecks refresh every candidate.
+Opening a review by ID simply resumes it. Private notes and selected comments
+stay in the original review.
 
 When updating the app, pin the released commit and matching version in
 `skills/pr-review-map/scripts/map.py`, run the checks, then reinstall the skill

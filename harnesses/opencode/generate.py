@@ -126,11 +126,15 @@ def generate_into(output: Path) -> None:
             fragment["instructions"] = [f"~/.config/opencode/{HYBRID_RULES}"]
             agents["worker"]["description"] = (
                 "Default implementer for features, integrations, tests, refactors, migrations, "
-                "bug fixes and specified state machines. Up to six independent workers."
+                "bug fixes and specified state machines. Handles each scope's investigation, "
+                "implementation and targeted tests in one assignment and reuses the session "
+                "for fixes. Up to six independent workers."
             )
             agents["worker-complex"]["description"] = (
-                "One at a time. Justify a critical security decision, hard concurrency, "
-                "a novel difficult algorithm or the same defect after two worker attempts."
+                "One at a time. Handles the hard part's investigation, implementation and "
+                "targeted tests in one assignment and reuses the session for fixes. Justify "
+                "a critical security decision, hard concurrency, a novel difficult algorithm "
+                "or the same defect after two worker attempts."
             )
         t3 = render_t3({**control["primary"], **fragment, "agent": {**agents, **control["builtins"]}})
         (destination / "t3.json").write_text(json.dumps(t3, indent=2, sort_keys=True) + "\n")

@@ -18,8 +18,9 @@ review, and the prohibition on subagents delegating.
   IDs once. Parallelize only independent tasks with disjoint writes. Queue
   conflicting or excess work until its dependencies and slots are clear.
 - Keep targeted tests with the implementer. Have `validator` run full checks once
-  per deliverable per round. After a first implementation failure return the
-  findings to the same worker for one correction and revalidate.
+  per stable delivery after all writers stop. After a first implementation failure
+  return the findings to the same worker for one correction and revalidate after
+  the correction.
 - If the same implementation defect survives both DeepSeek attempts, automatically
   hand it to `worker-complex` without asking to change roles. Stop the previous
   writer first. Include the original brief, current diff, both attempts, failing
