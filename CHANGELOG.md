@@ -4,6 +4,8 @@ All notable changes to the agent and subagent definitions, capability data, and 
 
 ## Unreleased
 
+- Let agents proactively propose requirement extensions after receiving the user's brief. Carry only accepted parts into the spec, implementation and self review. Summarize larger business and UX changes before decisions, with a simple clickable prototype when interaction helps.
+
 - Update the `pr-review-map` pin to `54a7162`. Include line comments and PR links in review guidance and support the editable Explain simply request in My review.
 
 - Combine investigation, implementation and targeted tests in one assignment. Batch authorized corrections in the original sessions, recheck affected behavior after the initial independent review, then run full validation on the stable revision. Model routing and escalation stay unchanged. Pin `pr-review-map` 2.2.0: generate the final map once after validation, preserve every finding and exclusion, and reuse earlier evidence only after verifying and recording why it still applies. Explicit rechecks run fresh checks in the requested scope.

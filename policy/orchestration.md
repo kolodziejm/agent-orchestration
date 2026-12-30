@@ -28,9 +28,11 @@
 
 ## Specs
 
-- The user makes the decisions about what a feature is. Before a feature or design is specified, ask for the user's own brief and do not propose a solution first. Use the `spec-brief` skill.
-- Ask about gaps in the brief; offer options only when the user asks for them or the code limits the choice.
-- Build against the frozen spec. A departure from it stops the work and goes to the user.
+- The user makes the decisions about what a feature is. Start with the user's own brief and use the `spec-brief` skill when available. Ask for the brief if it is missing, then check it against the code.
+- Ask about gaps and proactively propose useful extensions to the requirements. Explain the consequence with a concrete example and give a recommendation and its reason. Keep proposals separate from the user's decisions.
+- Only the parts the user explicitly accepts enter the frozen spec, implementation or review requirements. Keep unanswered, deferred, rejected and unaccepted parts out of the spec, including its assumptions. If the user accepts part of a proposal, carry forward only that part.
+- For larger changes, especially business logic or UX, summarize the proposed changes and their consequences before the user decides. Use `planned-change-report` when a visual explanation helps. Choose a simple clickable prototype when interaction would help the user decide. Label prototype details as proposals.
+- Build against the frozen spec. A departure from it stops the work and goes to the user. For self review, carry accepted examples and expected outcomes from the spec into `pr-review-map` as intent and compare them with the evidence. Keep independent findings and peer review grounded in their own evidence.
 
 ## Visuals
 

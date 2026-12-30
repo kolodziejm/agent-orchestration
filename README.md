@@ -93,6 +93,24 @@ Model identifiers live only in `profiles/*.toml`; the generators read
 `policy/routing.toml` for role capability data and validate each profile before
 writing output.
 
+## Decisions before implementation
+
+Start with the user's brief. `spec-brief` can proactively suggest extensions
+with a concrete example and a recommendation. Only explicitly accepted parts
+enter the spec, implementation or self review. For larger business or UX
+changes, summarize consequences before the decision. A simple clickable
+prototype can help when interaction makes the choice clearer.
+`planned-change-report` can visualize the proposal and `pr-review-map` can
+compare accepted examples with observed evidence during self review.
+
+Codex, Claude Code, OpenCode, Pi, OMP and Antigravity bundles carry these
+skills and the shared policy. DeepSeek Harness currently ships a preset only,
+without skills or a global instruction artifact. Its workspace instruction
+plugin remains enabled with the existing byte budget. To use the guidance
+there, provide the shared policy and relevant skill instructions in your
+workspace's `AGENTS.md`. The DSH installer preserves user-owned content there
+and does not install these instructions automatically.
+
 ## Generated output
 
 `./scripts/generate` writes every supported harness output into the untracked

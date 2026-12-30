@@ -110,6 +110,13 @@ existing fields and never just relabel old results by editing revisions.
 - Pin the base and head for each PR. Use `self` for the user's changes or `review`
   for a peer review. Explain intent per PR, then show only evidenced connections.
   Keep unrelated changes separate. Default to English for the report.
+- For `self`, use the frozen spec as the intent source when available. Carry
+  accepted examples and expected outcomes into `$SCRATCH/intent.md` and the
+  guided scenarios. Compare them with the implementation and report what was
+  checked or remains unknown. Unaccepted, deferred or rejected proposals and
+  incidental prototype details are not requirements or gaps in implementation.
+  For `review`, check the author's stated intent against the code and available
+  evidence. Keep independent findings in both modes.
 - Run one independent diff review per deliverable, in a fresh context separate
   from the author. Never restart the full review; run a new full review only
   when the user explicitly asks. Subsequent review is limited to changed
