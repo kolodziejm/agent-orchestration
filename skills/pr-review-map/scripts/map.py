@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-REVISION = "27c1d70faeed5c3c7b5f02cd9d2dfabcac39fa41"
+REVISION = "54a7162032ed7d7e86e3a3a46e981bcc9c17c8ea"
 VERSION = "2.2.0"
 REPOSITORY = "https://github.com/kolodziejm/pr-review-map.git"
 

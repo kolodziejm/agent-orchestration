@@ -4,6 +4,8 @@ All notable changes to the agent and subagent definitions, capability data, and 
 
 ## Unreleased
 
+- Update the `pr-review-map` pin to `54a7162`. Include line comments and PR links in review guidance and support the editable Explain simply request in My review.
+
 - Combine investigation, implementation and targeted tests in one assignment. Batch authorized corrections in the original sessions, recheck affected behavior after the initial independent review, then run full validation on the stable revision. Model routing and escalation stay unchanged. Pin `pr-review-map` 2.2.0: generate the final map once after validation, preserve every finding and exclusion, and reuse earlier evidence only after verifying and recording why it still applies. Explicit rechecks run fresh checks in the requested scope.
 
 - Add a `spec-brief` skill that keeps feature decisions with the user. The user writes a short brief first (goal, 2–3 must-haves, anti-goals, an optional reference); the agent reads the code and only asks about gaps (states, edge cases, data and contracts, conflicts), at most 5 questions at a time, offering options only when the user asks or the code limits the choice (with `path:line`), and three deliberately different proposals when the user asks for proposals. The spec is written from the user's answers to `specs/<change-id>-spec.md` (not staged or committed), with inferred points marked "Assumption — confirm", frozen once the user confirms; a departure during implementation stops the work, and an accepted one is logged under Changes with the user's reason. The frozen spec is the intent source for `pr-review-map` in `self` mode.

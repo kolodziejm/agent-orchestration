@@ -34,6 +34,13 @@ use `python3 "$LAUNCHER" install --source /path/to/pr-review-map`.
 If the app cannot be installed, explain what is missing. Do not fetch a different
 version or recreate a substitute viewer.
 
+When upgrading from an earlier 2.2.0 revision with the server running, first
+wait for the review to show Saved locally. Once after installing the new pin,
+run `python3 "$LAUNCHER" stop` and then
+`python3 "$LAUNCHER" open ID --no-open` to reopen the review. Use
+`python3 "$LAUNCHER" open --no-open` to reopen the library instead. Reload
+existing review tabs using the printed URL. Normal launches reuse the server.
+
 Read `$MAP/GUIDE.md` before generating or refreshing a report. Resolve its references
 and scripts relative to `$MAP`. Use `python3 "$LAUNCHER" doctor` to check prerequisites.
 For every `pr-review-map` command in the guide, use `python3 "$LAUNCHER"` so all
@@ -135,8 +142,13 @@ existing fields and never just relabel old results by editing revisions.
 - Keep verification prompts and suggested-fix remedies aligned with the actual
   steps and expected result.
   Preserve local suggestions, alternatives and private review state. Selecting
-  Question or Suggested fix adds one editable item to My review. Copying a
-  review or a verification prompt never authorizes publishing or running it.
+  Question, Suggested fix or Explain simply adds one editable item to My
+  review, replacing the previous choice for that finding. Explain simply asks
+  the receiving agent for a plain language example and to wait before fixing.
+  My review also includes code line comments; reviewers can edit or remove
+  them before copying the whole review. Link PR numbers to their GitHub PRs
+  when the repository and number are known. Copying a review or a verification
+  prompt never authorizes publishing or running it.
 - Prepare raw inputs in a private scratch directory outside public repositories
   and the app installation. Use `graphs.json`, `diffs.json`, `narrative.html`
   and the guided `scenarios.json`. Include context and evidence as described in
