@@ -126,6 +126,18 @@ existing fields and never just relabel old results by editing revisions.
   a concrete user goal, exact UI terms, sample inputs, actions and results.
   Separate how likely the situation is, what was checked, and the potential
   impact. Label simulations and untested assumptions explicitly.
+- Follow `$MAP/references/workspace.md` for the dashboard and per-PR review.
+  Separate personal code review from merge, deployment, rollout and follow-up
+  readiness. Lead with the next decision and matters before merge. Group later
+  technical work by subject and write product decisions as concrete questions.
+  Include supported options with editable comments when the owner has a real
+  choice. Never invent gates or imply an approval. Optional `workspace`
+  metadata sits beside `reviewGuide` on each finding. Keep the original
+  `kind`, `type`, `when`, evidence and stable IDs authoritative. Explain
+  consequences using a concrete example and preserve the limits of verification.
+  Older reports work without the extra fields. Keep personal review state,
+  reminders and dismissed findings local and reversible. New snapshots retain
+  their own evidence and decisions.
 - Before presenting findings in either mode, follow
   `$MAP/references/verification-first.md`. After the independent diff review,
   list all candidates in `verification-tasks.json`. Append new candidates to
